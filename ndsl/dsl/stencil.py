@@ -358,8 +358,15 @@ class FrozenStencil(SDFGConvertible):
         # Overloading `dtypes` to allow parsing of NDSL concepts
         ndsl_dtypes = {
             # Mixed precision
-            float: Float,
-            int: Int,
+            "float": Float,
+            "int": Int,
+            "Float": Float,
+            "Int": Int,
+            # NDSL dtypes
+            "Float32": np.float32,
+            "Float64": np.float64,
+            "Int32": np.int32,
+            "Int64": np.int64,
             # 2D temporaries
             "FloatFieldIJ": FloatFieldIJ,
             "FloatFieldIJ32": FloatFieldIJ32,
@@ -529,7 +536,7 @@ class FrozenStencil(SDFGConvertible):
             field_origins = {**origin}
             origin_tuple = origin["_all_"]
         field_names = tuple(field_info_mapping.keys())
-        for i, field_name in enumerate(field_names):
+        for _i, field_name in enumerate(field_names):
             if field_name not in field_origins:
                 field_info = field_info_mapping[field_name]
                 if field_info is not None:
