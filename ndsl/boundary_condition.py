@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import io
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar, Union
 
@@ -19,6 +20,13 @@ if TYPE_CHECKING:
 T = TypeVar("T", bound="DataclassInstance")
 
 
+class EdgeLocation(Enum):
+    TOP = 1
+    BOTTOM = 2
+    LEFT = 3
+    RIGHT = 4
+
+
 def _shape_list_gen(
     var_shape: tuple,
     pelist_size: int,
@@ -28,6 +36,16 @@ def _shape_list_gen(
     j_adj: int = 0,
     k_adj: int = 0,
 ) -> list:
+    """
+    This method determines the shape of the data chunk to be
+    passed to the scattering function based off the size of
+    the input variable's shape (var_shape). Ranks on the
+    "left" and "right" take all rows and "nhalo" columns
+    and those on the "top" and "bottom" take "nhalo" rows
+    and all columns, except for the ranks on the corners
+    so as to not overlap with the data taken by the "left"
+    and "right" ranks.
+    """
     shape_list: list[Union[tuple[Any, int], tuple[Any, int, Any]]] = []
     for n in range(pelist_size):
         match locale:
@@ -50,6 +68,10 @@ def _shape_list_gen(
 
 
 def _get_displs(counts: list) -> list:
+    """
+    This method determines the chunk size of the
+    data for each rank to be scattered to.
+    """
     displs = [0]
     for n in range(1, len(counts)):
         displs.append(displs[n - 1] + counts[n - 1])
@@ -57,34 +79,47 @@ def _get_displs(counts: list) -> list:
 
 
 class BoundaryConditionCommunicator:
+    """
+    Communicator class handling communication of boundary
+    condition data to ranks on edges of domain. The _sub_comm
+    attributes are split from the _main_comm communicator
+    based on their edge position; top, bottom, left, right.
+    Every instance of the BoundaryCondition class will carry
+    four attributes which are instances of the BoundaryConditionCommunicator
+    class; one for each edge.
+    """
+
     _main_comm: Communicator
     _sub_comm: CommABC
-    _color: int
+    _pelist: list
     _location: str
 
-    def __init__(self, main_comm: Communicator, location: str, layout: tuple):
+    def __init__(self, main_comm: Communicator, location: int, main_group):
+        """
+        This method initializes a subcommunicator for a specified edge position
+        """
         self._main_comm = main_comm
-        pelist = []
-        self._location = location.lower()
-        match self._location:
-            case "top":
+        self._location = EdgeLocation(location).name
+        match location:
+            case 1:
                 for n in range(layout[1]):
                     pelist.append(layout[1] * (layout[1] - 1) + n)
                 self._color = 1 if self._main_comm.rank in pelist else 0
-            case "bottom":
+            case 2:
                 for n in range(layout[1]):
                     pelist.append(n)
                 self._color = 1 if self._main_comm.rank in pelist else 0
-            case "right":
-                for n in range(layout[0]):
-                    pelist.append(layout[0] * (n + 1) - 1)
-                self._color = 1 if self._main_comm.rank in pelist else 0
-            case "left":
+            case 3:
                 for n in range(layout[0]):
                     pelist.append(layout[0] * n)
                 self._color = 1 if self._main_comm.rank in pelist else 0
+            case 4:
+                for n in range(layout[0]):
+                    pelist.append(layout[0] * (n + 1) - 1)
+                self._color = 1 if self._main_comm.rank in pelist else 0
             case _:
                 raise ValueError(f"{location} is not an edge position")
+
         self._sub_comm = self._main_comm.comm.Split(
             color=self._color, key=self._main_comm.rank
         )
@@ -107,6 +142,12 @@ class BoundaryConditionCommunicator:
         var_name: str,
         dataset: xr.Dataset,
     ) -> None:
+        """
+        This method scatters the boundary condition data to the halo
+        regions of each rank. Scatterv is used as the data chunks to
+        be sent are non-uniform. After scattering the associated
+        variable is updated with the data chunk.
+        """
         if self._color == 1:
             var_shape = var.shape
             n_halo = var.metadata.n_halo
@@ -203,6 +244,12 @@ class BoundaryConditionCommunicator:
         var: Quantity,
         var_name: str,
     ) -> xr.DataArray | None:
+        """
+        This method collects boundary condition data from
+        each rank on a boundary. The boundary condition data
+        is then gathered by the main communicator root rank
+        and written to a NetCDF.
+        """
         sub_da = None
         if self._color == 1:
             var_shape = var.shape
@@ -307,16 +354,17 @@ class BoundaryConditionCommunicator:
 
 
 class BoundaryCondition:
+    "Data container class for handling boundary conditions"
+
     file: Path
     dataset: xr.Dataset
     var_list: list[str]
     _location: str
-    _color: int
     _main_comm: Communicator
-    sub_comm_top: BoundaryConditionCommunicator
-    sub_comm_bottom: BoundaryConditionCommunicator
-    sub_comm_left: BoundaryConditionCommunicator
-    sub_comm_right: BoundaryConditionCommunicator
+    sub_comm_top: BoundaryConditionCommunicator | None
+    sub_comm_bottom: BoundaryConditionCommunicator | None
+    sub_comm_left: BoundaryConditionCommunicator | None
+    sub_comm_right: BoundaryConditionCommunicator | None
 
     def __init__(
         self,
@@ -324,19 +372,70 @@ class BoundaryCondition:
         layout: tuple,
         file: str | None = None,
     ):
+        """
+        Initialization of BoundaryCondition class.
+        Attributes of this class provides access to
+        the top level communicator and the subcommunicators
+        for each edge, along with datafile name, and list
+        of variables requiring boundary condition data,
+        """
         self._main_comm = comm
-        self.sub_comm_top = BoundaryConditionCommunicator(
-            main_comm=comm, location="top", layout=layout
-        )
-        self.sub_comm_bottom = BoundaryConditionCommunicator(
-            main_comm=comm, location="bottom", layout=layout
-        )
-        self.sub_comm_left = BoundaryConditionCommunicator(
-            main_comm=comm, location="left", layout=layout
-        )
-        self.sub_comm_right = BoundaryConditionCommunicator(
-            main_comm=comm, location="right", layout=layout
-        )
+        main_rank = self._main_comm.rank
+
+        # Initializing subcommunicators
+        self.sub_comm_top = None
+        self.sub_comm_bottom = None
+        self.sub_comm_left = None
+        self.sub_comm_right = None
+
+        # Generating pelists based off given layout
+        pelist_top = []
+        for n in range(layout[1]):
+            pelist_top.append(layout[1] * (layout[1] - 1) + n)
+        pelist_bottom = []
+        for n in range(layout[1]):
+            pelist_bottom.append(n)
+        pelist_left = []
+        for n in range(layout[0]):
+            pelist_left.append(layout[0] * n)
+        pelist_right = []
+        for n in range(layout[0]):
+            pelist_right.append(layout[0] * (n + 1) - 1)
+
+        # Creating groups to divide communicators
+        main_group = self._main_comm.Get_group()
+        if main_rank in pelist_top:
+            top_group = main_group.Incl(pelist_top)
+            self.sub_comm_top = self._main_comm.Create_group(top_group)
+            top_group.Free()
+        if main_rank in pelist_bottom:
+            bottom_group = main_group.Incl(pelist_bottom)
+            self.sub_comm_bottom = self._main_comm.Create_group(bottom_group)
+            bottom_group.Free()
+        if main_rank in pelist_left:
+            left_group = main_group.Incl(pelist_left)
+            self.sub_comm_left = self._main_comm.Create_group(left_group)
+            left_group.Free()
+        if main_rank in pelist_right:
+            right_group = main_group.Incl(pelist_right)
+            self.sub_comm_right = self._main_comm.Create_group(right_group)
+            right_group.Free()
+        main_group.Free()
+        if self.sub_comm_right is not None:
+            print(f"{self.sub_comm_right.Get_rank()}, {self._main_comm.rank}")
+
+        # self.sub_comm_top = BoundaryConditionCommunicator(
+        #     main_comm=comm, location="top", layout=layout
+        # )
+        # self.sub_comm_bottom = BoundaryConditionCommunicator(
+        #     main_comm=comm, location="bottom", layout=layout
+        # )
+        # self.sub_comm_left = BoundaryConditionCommunicator(
+        #     main_comm=comm, location="left", layout=layout
+        # )
+        # self.sub_comm_right = BoundaryConditionCommunicator(
+        #     main_comm=comm, location="right", layout=layout
+        # )
         self.var_list = []
         file_bytes = None
         if file is not None:
@@ -354,62 +453,75 @@ class BoundaryCondition:
             self.var_list = self._main_comm.comm.bcast(self.var_list) or []
 
     def scatter_bcs(self, state: T, timestep: int) -> None:
+        """
+        Wrapper method for calling scattering function of
+        subcommunicators for each edge. It parses the variable
+        list and makes calls when there is boundary condition
+        data found in the supplied file for the current variable
+        in the list
+        """
         for field_obj in dataclasses.fields(state):
             var_name = field_obj.name
             if any(var_name in name for name in self.var_list):
                 var = getattr(state, var_name)
-                self.sub_comm_top.sub_scatterv(
-                    var=var,
-                    var_name=var_name + "_top",
-                    dataset=self.dataset,
-                )
-                self.sub_comm_bottom.sub_scatterv(
-                    var=var, var_name=var_name + "_bottom", dataset=self.dataset
-                )
-                self.sub_comm_left.sub_scatterv(
-                    var=var, var_name=var_name + "_left", dataset=self.dataset
-                )
-                self.sub_comm_right.sub_scatterv(
-                    var=var, var_name=var_name + "_right", dataset=self.dataset
-                )
+                # self.sub_comm_top.sub_scatterv(
+                #     var=var,
+                #     var_name=var_name + "_top",
+                #     dataset=self.dataset,
+                # )
+                # self.sub_comm_bottom.sub_scatterv(
+                #     var=var, var_name=var_name + "_bottom", dataset=self.dataset
+                # )
+                # self.sub_comm_left.sub_scatterv(
+                #     var=var, var_name=var_name + "_left", dataset=self.dataset
+                # )
+                # self.sub_comm_right.sub_scatterv(
+                #     var=var, var_name=var_name + "_right", dataset=self.dataset
+                # )
                 setattr(state, var_name, var)
 
-    def write_out_bcs(
-        self,
-        state: T,
-        bc_file_name: Path,
-    ) -> None:
-        self.dataset = xr.Dataset()
-        for field_obj in dataclasses.fields(state):
-            var_name = field_obj.name
-            var = getattr(state, var_name)
-            if var_name not in self.var_list:
-                for direction in ["_top", "_bottom", "_left", "_right"]:
-                    self.var_list.append(var_name + direction)
-                top_da = self.sub_comm_top.create_bc_data(
-                    var=var,
-                    var_name=var_name,
-                )
-                bottom_da = self.sub_comm_bottom.create_bc_data(
-                    var=var,
-                    var_name=var_name,
-                )
-                left_da = self.sub_comm_left.create_bc_data(
-                    var=var,
-                    var_name=var_name,
-                )
-                right_da = self.sub_comm_right.create_bc_data(
-                    var=var,
-                    var_name=var_name,
-                )
-                gather_top = self._main_comm.comm.gather(top_da, root=0)
-                gather_bottom = self._main_comm.comm.gather(bottom_da, root=0)
-                gather_right = self._main_comm.comm.gather(right_da, root=0)
-                gather_left = self._main_comm.comm.gather(left_da, root=0)
-                if self._main_comm.rank == 0:
-                    gather_total = (
-                        gather_top + gather_bottom + gather_left + gather_right
-                    )
-                    for da in gather_total:
-                        if da is not None:
-                            da.to_netcdf(bc_file_name, mode="a")
+    # def write_out_bcs(
+    #     self,
+    #     state: T,
+    #     bc_file_name: Path,
+    # ) -> None:
+    #     """
+    #     Wrapper method for calling boundary condition collecting
+    #     method of subcommunicators. It parses the variable list
+    #     comprised of the state's variables and will gather and
+    #     write the data to file
+    #     """
+    #     self.dataset = xr.Dataset()
+    #     for field_obj in dataclasses.fields(state):
+    #         var_name = field_obj.name
+    #         var = getattr(state, var_name)
+    #         if var_name not in self.var_list:
+    #             for direction in ["_top", "_bottom", "_left", "_right"]:
+    #                 self.var_list.append(var_name + direction)
+    #             top_da = self.sub_comm_top.create_bc_data(
+    #                 var=var,
+    #                 var_name=var_name,
+    #             )
+    #             bottom_da = self.sub_comm_bottom.create_bc_data(
+    #                 var=var,
+    #                 var_name=var_name,
+    #             )
+    #             left_da = self.sub_comm_left.create_bc_data(
+    #                 var=var,
+    #                 var_name=var_name,
+    #             )
+    #             right_da = self.sub_comm_right.create_bc_data(
+    #                 var=var,
+    #                 var_name=var_name,
+    #             )
+    #             gather_top = self._main_comm.comm.gather(top_da, root=0)
+    #             gather_bottom = self._main_comm.comm.gather(bottom_da, root=0)
+    #             gather_right = self._main_comm.comm.gather(right_da, root=0)
+    #             gather_left = self._main_comm.comm.gather(left_da, root=0)
+    #             if self._main_comm.rank == 0:
+    #                 gather_total = (
+    #                     gather_top + gather_bottom + gather_left + gather_right
+    #                 )
+    #                 for da in gather_total:
+    #                     if da is not None:
+    #                         da.to_netcdf(bc_file_name, mode="a")
