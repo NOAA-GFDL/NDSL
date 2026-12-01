@@ -37,7 +37,8 @@ classifiers = [
   "Programming Language :: Python :: 3.14"
 ]
 dependencies = [
-  "dace @ git+https://github.com/spcl/dace.git@55622dde6dcd14fc92d726d05b1ba45be940edfb",
+  # DaCe branch to follow: https://github.com/FlorianDeconinck/dace/commits/functions-regions--to-merge/
+  "dace @ git+https://github.com/FlorianDeconinck/dace.git@2d350db901840d7024a707a299c28b7b4b1f951c",
   "gt4py @ git+https://github.com/Gridtools/gt4py.git@29242f13d1ebee5576eceb1c8db147894e021e89",
   "mpi4py>=4.1",
   "cftime",
