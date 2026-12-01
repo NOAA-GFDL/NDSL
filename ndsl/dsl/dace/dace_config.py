@@ -282,6 +282,8 @@ class DaceConfig:
                         "-fprefetch-loop-arrays "
                         "-fno-semantic-interposition "
                     )
+                else:
+                    optimization_flags = f"{no_fma_instructions}"
             elif cxx_defaults.name == CxxCompilerName.CLANG:
                 optimization_flags = (
                     "-fPIC "
