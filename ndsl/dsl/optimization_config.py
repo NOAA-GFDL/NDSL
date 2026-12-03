@@ -108,10 +108,24 @@ class OptimizationConfig:
     stree: Tree = field(default_factory=Tree)
     """Schedule Tree optimization options"""
 
+    @dataclass
+    class SerialCPUVectorizationTweaks:
+        """Serial CPU auto-vectorizer granular tweaks"""
+
+        coarsen_guards: OptimizationOption = OptimizationOption.APPLY
+        """Sink guards, move code into them then attempt to coarsen them back
+
+        Dev NOTE: this is an expansive optimization"""
+
     serial_cpu_vectorization: OptimizationOption = OptimizationOption.AUTO
     """
     Series of transformed aimed at helping the generic compiler do auto-vectorization for AVX instructions.
     """
+
+    serial_cpu_vectorization_tweaks: SerialCPUVectorizationTweaks = field(
+        default_factory=SerialCPUVectorizationTweaks
+    )
+    """Tweaks for the serial CPU auto-vectorizer"""
 
     gpu: GPU = field(default_factory=GPU)
     """GPU-only optimization options"""

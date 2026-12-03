@@ -111,6 +111,7 @@ def _tree_as_sdfg(stree: tn.ScheduleTreeRoot) -> SDFG:
 
 def _optimize_for_serial_cpu(
     config: DaceConfig,
+    optimization_config: OptimizationConfig,
     sdfg: SDFG,
     validate: bool = True,
 ) -> SDFG:
@@ -140,13 +141,20 @@ def _optimize_for_serial_cpu(
         )
         return sdfg
 
-    with DaCeProgress(config.get_orchestrate(), "Go to schedule tree"):
+    with DaCeProgress("Go to schedule tree"):
         stree = sdfg.as_schedule_tree()
 
-    with DaCeProgress(
-        config.get_orchestrate(),
-        "Apply canonicalization and massage loop for vectorization",
-    ):
+    with DaCeProgress("Apply canonicalization and massage loop for vectorization"):
+        # Guard block concretization
+        if optimization_config.serial_cpu_vectorization_tweaks.coarsen_guards:
+            sink_guards = passes.sink_into_guards
+            move = passes.move_statements_to_readers
+            coarsen_guards = passes.coarsen_guards
+        else:
+            sink_guards = None
+            move = None
+            coarsen_guards = None
+
         pipeline = [
             # Turn all maps to loops
             ("toloops", passes.convert_map_to_loop),
@@ -172,13 +180,13 @@ def _optimize_for_serial_cpu(
             ("fuserolled", passes.fuse_rolled_loops),
             ("hoist", passes.hoist_select_arms),
             # Rarely true guards (before hoist_condition_reads, which adds unguarded statements before conditions)
-            ("sink", passes.sink_into_guards),
+            ("sink", sink_guards),
             (
                 "move",
-                passes.move_statements_to_readers,
+                move,
             ),  # Past nests that keep statements from their readers" guards
-            ("sink2", passes.sink_into_guards),
-            ("coarsen", passes.coarsen_guards),
+            ("sink2", sink_guards),
+            ("coarsen", coarsen_guards),
             # Skip resets of containers nothing wrote since they were last reset (before reuse, which would share them)
             ("resets", passes.skip_redundant_resets),
             # Conditions read transient arrays through memlets, so that the memory passes see those reads
@@ -196,17 +204,19 @@ def _optimize_for_serial_cpu(
             ),
         ]
         for name, apply in pipeline:
+            if apply is None:
+                continue
             r = apply(stree)
             ndsl_log.debug(f"{name}: {r}")
 
-    with DaCeProgress(config.get_orchestrate(), "Go back to SDFG"):
+    with DaCeProgress("Go back to SDFG"):
         result = stree.as_sdfg(validate=False, simplify=False)
         PredicateToIntegerArray().apply_pass(
             result, {}
         )  # Boolean mask arrays become int32 (vectorizes better)
 
     if validate:
-        with DaCeProgress(config.get_orchestrate(), "Validate"):
+        with DaCeProgress("Validate"):
             result.validate()
     return result
 
@@ -261,7 +271,7 @@ def optimize_full_program_sdfg(
     # Fully specialize all known symbols and then propagate these changes in the simplify
     # pass that follows. This is not only a smart idea in general, but also simplifies (haha)
     # the schedule tree (optimization) roundtrip.
-    with DaCeProgress(mode, "Fully specialize symbols"):
+    with DaCeProgress("Fully specialize symbols"):
         for my_sdfg in parsed_sdfg.all_sdfgs_recursive():
             if my_sdfg.parent_nsdfg_node is not None:
                 repl_dict: dict[str, str] = {}
@@ -278,7 +288,7 @@ def optimize_full_program_sdfg(
             )
 
     if config.is_gpu_backend():
-        with DaCeProgress(mode, "Configure maps to run on GPU"):
+        with DaCeProgress("Configure maps to run on GPU"):
             for this_sdfg in parsed_sdfg.all_sdfgs_recursive():
                 for state in this_sdfg.states():
                     for node in state.nodes():
@@ -288,7 +298,7 @@ def optimize_full_program_sdfg(
                         ):
                             node.schedule = ScheduleType.GPU_Device
 
-    with DaCeProgress(mode, "Simplify (1)"):
+    with DaCeProgress("Simplify (1)"):
         _simplify(parsed_sdfg)
         if config.verbose_orchestration:
             ndsl_log.debug("saving 01-simplify.sdfgz")
@@ -297,7 +307,7 @@ def optimize_full_program_sdfg(
                 compress=True,
             )
 
-    with DaCeProgress(mode, "Expand maps"):
+    with DaCeProgress("Expand maps"):
         parsed_sdfg.apply_transformations_repeated(
             MapExpansion,
             options={
@@ -312,7 +322,7 @@ def optimize_full_program_sdfg(
             progress=False,
         )
 
-    with DaCeProgress(mode, "Make residency of memory leaner"):
+    with DaCeProgress("Make residency of memory leaner"):
         # - Scalar are registers
         # - Transient are persistent (cache miss but not runtime reallocation)
         for _sd, _aname, arr in parsed_sdfg.arrays_recursive():
@@ -322,11 +332,11 @@ def optimize_full_program_sdfg(
 
     if optimization_config.stree.enabled:
         # Here be 🐉 - but tests exists in test_optimization.py
-        with DaCeProgress(mode, "Schedule Tree: generate from SDFG"):
+        with DaCeProgress("Schedule Tree: generate from SDFG"):
             # Break all loops into uni-dimensional loops to simplify optimizations
             stree = parsed_sdfg.as_schedule_tree()
 
-        with DaCeProgress(mode, "Schedule Tree: optimization"):
+        with DaCeProgress("Schedule Tree: optimization"):
             pipeline = _optimization_pipeline(
                 optimization_config,
                 device_type,
@@ -336,7 +346,7 @@ def optimize_full_program_sdfg(
             )
             pipeline.run(stree, verbose=config.verbose_schedule_tree_optimizations)
 
-        with DaCeProgress(mode, "Schedule Tree: go back to SDFG"):
+        with DaCeProgress("Schedule Tree: go back to SDFG"):
             parsed_sdfg = _tree_as_sdfg(stree)
             if config.verbose_orchestration:
                 ndsl_log.debug("saving 04-from_stree.sdfgz")
@@ -345,26 +355,27 @@ def optimize_full_program_sdfg(
                     compress=True,
                 )
 
-        with DaCeProgress(mode, "Simplify (post-stree conversion)"):
+        with DaCeProgress("Simplify (post-stree conversion)"):
             _simplify(parsed_sdfg)
 
     if optimization_config.serial_cpu_vectorization:
         parsed_sdfg = _optimize_for_serial_cpu(
             config,
+            optimization_config,
             parsed_sdfg,
             validate=False,
         )
 
     # To avoid global sync in kernel, we always kernalize on GPU
     if config.is_gpu_backend():
-        with DaCeProgress(mode, "GPU Kernalize"):
+        with DaCeProgress("GPU Kernalize"):
             tree = parsed_sdfg.as_schedule_tree()
             kernalize(tree, config.get_backend())
             parsed_sdfg = tree.as_sdfg()
 
     # We want all maps properly collapse to make sure the codegen will see nD parallel
     # axis as a single kernelizable map
-    with DaCeProgress(mode, "Collapse maps"):
+    with DaCeProgress("Collapse maps"):
         # permissive: allow `MapCollapse` to collapse maps with different schedules
         # progress: do not print intermediate transformations applied
         # validate: do not validate after applying all transformations
@@ -373,7 +384,7 @@ def optimize_full_program_sdfg(
         )
 
     if config.is_gpu_backend():
-        with DaCeProgress(mode, "Make residency of GPU memory correct & leaner"):
+        with DaCeProgress("Make residency of GPU memory correct & leaner"):
             # Make the transients array persistents
             _to_gpu(parsed_sdfg)
             make_transients_persistent(sdfg=parsed_sdfg, device=device_type)
@@ -382,7 +393,7 @@ def optimize_full_program_sdfg(
             upload_to_device(list(args) + list(kwargs.values()))
 
     if config.is_gpu_backend():
-        with DaCeProgress(mode, "Apply GPU transformations"):
+        with DaCeProgress("Apply GPU transformations"):
             # Set block size on GPU maps and collect callback
             # tasklets to exclude next
             gpu_defaults = get_gpu_hardware_defaults()
@@ -406,7 +417,7 @@ def optimize_full_program_sdfg(
             )
 
             if optimization_config.gpu.common_gpu_xforms:
-                with DaCeProgress(mode, "Apply common GPU xforms"):
+                with DaCeProgress("Apply common GPU xforms"):
                     # Apply common GPU transforms (includes a simplify)
                     # while making sure tasklet remain on the host
                     from dace.transformation.interstate import GPUTransformSDFG
@@ -420,7 +431,7 @@ def optimize_full_program_sdfg(
                         validate=False,
                     )
             else:
-                with DaCeProgress(mode, "GPU simplify"):
+                with DaCeProgress("GPU simplify"):
                     _simplify(parsed_sdfg)
 
             if config.verbose_orchestration:
@@ -432,7 +443,7 @@ def optimize_full_program_sdfg(
                     compress=True,
                 )
 
-    with DaCeProgress(mode, "Inline SDFGs & Fuse states"):
+    with DaCeProgress("Inline SDFGs & Fuse states"):
         ctr_sdfg = inline_sdfgs(parsed_sdfg)
         ctr_state = fuse_states(parsed_sdfg)
         ndsl_log.debug(f"Inline SDFGs | Fuse states counts: {ctr_sdfg} | {ctr_state}")
@@ -442,7 +453,7 @@ def optimize_full_program_sdfg(
     # pool available yet (DaCe v1)
 
     if config.is_gpu_backend():
-        with DaCeProgress(mode, "Turn Persistents into pooled Scope"):
+        with DaCeProgress("Turn Persistents into pooled Scope"):
             memory_pooled = 0.0
             for _sd, _aname, arr in parsed_sdfg.arrays_recursive():
                 # Change Persistent memory (sub-SDFG) into Scope and flag it.
@@ -451,20 +462,18 @@ def optimize_full_program_sdfg(
                     memory_pooled += arr.total_size * arr.dtype.bytes
                     arr.lifetime = dtypes.AllocationLifetime.Scope
             memory_pooled = float(memory_pooled) / (1024 * 1024)
-            ndsl_log.debug(
-                f"{DaCeProgress.default_prefix(mode)} Pooled {memory_pooled:.2f} mb",
-            )
+            ndsl_log.debug(f"Pooled {memory_pooled:.2f} mb")
 
     # Set of debug tools inserted in the SDFG when dace.conf "syncdebug"
     # is turned on.
     if config.get_sync_debug():
-        with DaCeProgress(mode, "Tooling the SDFG for debug"):
+        with DaCeProgress("Tooling the SDFG for debug"):
             sdfg_nan_checker(parsed_sdfg)
             negative_delp_checker(parsed_sdfg)
             negative_qtracers_checker(parsed_sdfg)
 
     # Compile
-    with DaCeProgress(mode, "Codegen & compile"):
+    with DaCeProgress("Codegen & compile"):
         ndsl_log.debug(
             "Stats on SDFG before compilation:\n"
             f"  Arrays: {len([name for _, name, _ in parsed_sdfg.arrays_recursive(include_nested_data=True)])}\n"
@@ -472,15 +481,14 @@ def optimize_full_program_sdfg(
             f"  States: {len([state for state in parsed_sdfg.states()])}\n"
             f"  CFGs  : {len([cfg for cfg in parsed_sdfg.all_control_flow_regions(recursive=True)])}\n"
         )
-        parsed_sdfg.save("pre-compile.sdfgz", compress=True)
         compiled_sdfg = parsed_sdfg.compile()
 
     # Printing analysis of the compiled SDFG
-    with DaCeProgress(mode, "Build finished. Running memory static analysis"):
+    with DaCeProgress("Build finished. Running memory static analysis"):
         report = report_memory_static_analysis(
             parsed_sdfg, memory_static_analysis(parsed_sdfg), False
         )
-        ndsl_log.info(f"{DaCeProgress.default_prefix(mode)} {report}")
+        ndsl_log.info(f"{report}")
 
     # Store build info in the common cache directory
     BuildInfo.save(
