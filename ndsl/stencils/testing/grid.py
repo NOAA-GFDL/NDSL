@@ -10,6 +10,8 @@ from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM, N_HALO_DEFAULT
 from ndsl.dsl.stencil import GridIndexing
 from ndsl.grid.generation import GridDefinitions
+from ndsl.grid.geometry import get_center_vector
+from ndsl.grid.gnomonic import lon_lat_to_xyz, normalize_xyz
 from ndsl.grid.helper import (
     AngleGridData,
     ContravariantGridData,
@@ -540,6 +542,43 @@ class Grid:
 
             clipped_data[name] = quantity
 
+        # Cartesian vectors at cell centers and edge normals for the omega
+        # computation, computed from the d-grid corners with the same
+        # formulas as MetricTerms (translate grids are cube-sphere).
+        # We do not stream this from the GridInfo - so we recompute them
+        xyz_dgrid = lon_lat_to_xyz(
+            self.bgrid1.astype(np.float64), self.bgrid2.astype(np.float64), np  # type: ignore
+        )
+        ec1_data, ec2_data = get_center_vector(
+            xyz_dgrid, 0, self.halo, self.partitioner, self.rank, np
+        )
+        en1_data = normalize_xyz(np.cross(xyz_dgrid[:-1, :, :], xyz_dgrid[1:, :, :]))
+        en2_data = normalize_xyz(np.cross(xyz_dgrid[:, 1:, :], xyz_dgrid[:, :-1, :]))
+        ec1 = self.quantity_factory.zeros(
+            dims=GridDefinitions.ec1.dims,
+            units=GridDefinitions.ec1.units,
+            allow_mismatch_float_precision=True,
+        )
+        ec1[:-1, :-1, :] = ec1_data[:]
+        ec2 = self.quantity_factory.zeros(
+            dims=GridDefinitions.ec2.dims,
+            units=GridDefinitions.ec2.units,
+            allow_mismatch_float_precision=True,
+        )
+        ec2[:-1, :-1, :] = ec2_data[:]
+        en1 = self.quantity_factory.zeros(
+            dims=GridDefinitions.en1.dims,
+            units=GridDefinitions.en1.units,
+            allow_mismatch_float_precision=True,
+        )
+        en1[:-1, :, :] = en1_data[:]
+        en2 = self.quantity_factory.zeros(
+            dims=GridDefinitions.en2.dims,
+            units=GridDefinitions.en2.units,
+            allow_mismatch_float_precision=True,
+        )
+        en2[:, :-1, :] = en2_data[:]
+
         horizontal = HorizontalGridData(
             lon=self.quantity_factory.from_array(
                 data=self.bgrid1,  # type: ignore
@@ -646,6 +685,10 @@ class Grid:
             ee2=clipped_data["ee2"],
             es1=clipped_data["es1"],
             ew2=clipped_data["ew2"],
+            ec1=ec1,
+            ec2=ec2,
+            en1=en1,
+            en2=en2,
             a11=self.quantity_factory.from_array(
                 data=self.a11,  # type: ignore
                 dims=GridDefinitions.a11.dims,

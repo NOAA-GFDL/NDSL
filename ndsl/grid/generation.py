@@ -48,6 +48,7 @@ from ndsl.grid.gnomonic import (
     lon_lat_corner_to_cell_center,
     lon_lat_midpoint,
     lon_lat_to_xyz,
+    normalize_xyz,
     set_c_grid_tile_border_area,
     set_corner_area_to_triangle_area,
     set_tile_border_dxc,
@@ -126,6 +127,8 @@ class GridDefinitions:
     ew2 = GridDefinition(dims=(I_INTERFACE_DIM, J_DIM, CARTESIAN_DIM), units="m")
     es1 = GridDefinition(dims=(I_DIM, J_INTERFACE_DIM, CARTESIAN_DIM), units="m")
     es2 = GridDefinition(dims=(I_DIM, J_INTERFACE_DIM, CARTESIAN_DIM), units="m")
+    en1 = GridDefinition(dims=(I_DIM, J_INTERFACE_DIM, CARTESIAN_DIM), units="m")
+    en2 = GridDefinition(dims=(I_INTERFACE_DIM, J_DIM, CARTESIAN_DIM), units="m")
     cosa_u = GridDefinition(dims=(I_INTERFACE_DIM, J_DIM), units="")
     cosa_v = GridDefinition(dims=(I_DIM, J_INTERFACE_DIM), units="")
     cosa_s = GridDefinition(dims=(I_DIM, J_DIM), units="")
@@ -309,6 +312,8 @@ class MetricTerms:
         self._ew2 = None
         self._es1 = None
         self._es2 = None
+        self._en1 = None
+        self._en2 = None
         self._ee1 = None
         self._ee2 = None
         self._l2c_v = None
@@ -398,6 +403,7 @@ class MetricTerms:
             self._calculate_center_vectors = self._calculate_center_vectors_cartesian
             self._calculate_vectors_west = self._calculate_vectors_west_cartesian
             self._calculate_vectors_south = self._calculate_vectors_south_cartesian
+            self._calculate_vectors_edge = self._calculate_vectors_edge_cartesian
             self._init_cell_trigonometry = self._init_cell_trigonometry_cartesian
             self._calculate_latlon_momentum_correction = (
                 self._calculate_latlon_momentum_correction_cartesian
@@ -416,6 +422,7 @@ class MetricTerms:
             self._calculate_center_vectors = self._calculate_center_vectors_cube_sphere
             self._calculate_vectors_west = self._calculate_vectors_west_cube_sphere
             self._calculate_vectors_south = self._calculate_vectors_south_cube_sphere
+            self._calculate_vectors_edge = self._calculate_vectors_edge_cube_sphere
             self._init_cell_trigonometry = self._init_cell_trigonometry_cube_sphere
             self._calculate_latlon_momentum_correction = (
                 self._calculate_latlon_momentum_correction_cube_sphere
@@ -1163,6 +1170,34 @@ class MetricTerms:
         if self._es2 is None:
             self._es1, self._es2 = self._calculate_vectors_south()
         return self._es2  # type: ignore[return-value]
+
+    @property
+    def en1(self) -> Quantity:
+        """
+        Cartesian components of the unit vector normal to the
+        north/south (j-interface) edges, used for the omega computation.
+
+        Follows fv_grid_utils.F90: en1 = normalize(cross(grid(i,j), grid(i+1,j))).
+
+        3d array whose last dimension is length 3 and indicates cartesian x/y/z value.
+        """
+        if self._en1 is None:
+            self._en1, self._en2 = self._calculate_vectors_edge()
+        return self._en1  # type: ignore[return-value]
+
+    @property
+    def en2(self) -> Quantity:
+        """
+        Cartesian components of the unit vector normal to the
+        west/east (i-interface) edges, used for the omega computation.
+
+        Follows fv_grid_utils.F90: en2 = normalize(cross(grid(i,j+1), grid(i,j))).
+
+        3d array whose last dimension is length 3 and indicates cartesian x/y/z value.
+        """
+        if self._en2 is None:
+            self._en1, self._en2 = self._calculate_vectors_edge()
+        return self._en2  # type: ignore[return-value]
 
     @property
     def ee1(self) -> Quantity:
@@ -2376,6 +2411,59 @@ class MetricTerms:
         es1 = quantity_cast_to_model_float(self.quantity_factory, es1_64)
         es2 = quantity_cast_to_model_float(self.quantity_factory, es2_64)
         return es1, es2
+
+    def _calculate_vectors_edge_cube_sphere(self):
+        """
+        Unit vectors normal to the cell edges:
+
+            en1(i, j) = normalize(cross(grid(i, j), grid(i+1, j)))
+            en2(i, j) = normalize(cross(grid(i, j+1), grid(i, j)))
+
+        en1 lives on j-interfaces, en2 on i-interfaces.
+        """
+        dgrid = self._dgrid_xyz_64[:]
+
+        en1_64 = self.quantity_factory.zeros(
+            [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
+            "",
+            dtype=np.float64,
+            allow_mismatch_float_precision=True,
+        )
+        en2_64 = self.quantity_factory.zeros(
+            [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
+            "",
+            dtype=np.float64,
+            allow_mismatch_float_precision=True,
+        )
+        en1_64[:, :, :3] = normalize_xyz(np.cross(dgrid[:-1, :, :3], dgrid[1:, :, :3]))
+        en2_64[:, :, :3] = normalize_xyz(np.cross(dgrid[:, 1:, :3], dgrid[:, :-1, :3]))
+
+        en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
+        en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
+        return en1, en2
+
+    def _calculate_vectors_edge_cartesian(self):
+        """
+        Doubly-periodic (grid_type 4) variant: cell edges are axis-aligned,
+        so the edge normals are the cartesian unit vectors (consistent with
+        the cartesian ec1/ec2 choice).
+        """
+        en1_64 = self.quantity_factory.zeros(
+            [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
+            "",
+            allow_mismatch_float_precision=True,
+        )
+        en2_64 = self.quantity_factory.zeros(
+            [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
+            "",
+            allow_mismatch_float_precision=True,
+        )
+        en1_64[:, :, 1] = 1.0
+        en2_64[:, :, 0] = 1.0
+
+        en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
+        en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
+        return en1, en2
 
     def _calculate_vectors_south_cartesian(self):
         es1_64 = self.quantity_factory.zeros(
