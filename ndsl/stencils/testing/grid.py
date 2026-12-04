@@ -547,7 +547,7 @@ class Grid:
         # formulas as MetricTerms (translate grids are cube-sphere).
         # We do not stream this from the GridInfo - so we recompute them
         xyz_dgrid = lon_lat_to_xyz(
-            self.bgrid1.astype(np.float64), self.bgrid2.astype(np.float64), np # type: ignore
+            self.bgrid1.astype(np.float64), self.bgrid2.astype(np.float64), np  # type: ignore
         )
         ec1_data, ec2_data = get_center_vector(
             xyz_dgrid, 0, self.halo, self.partitioner, self.rank, np
