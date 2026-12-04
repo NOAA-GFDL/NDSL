@@ -2414,15 +2414,12 @@ class MetricTerms:
 
     def _calculate_vectors_edge_cube_sphere(self):
         """
-        Unit vectors normal to the cell edges, for the omega computation
-        (Fortran fv_grid_utils.F90 "For omega computation" block):
+        Unit vectors normal to the cell edges:
 
             en1(i, j) = normalize(cross(grid(i, j), grid(i+1, j)))
             en2(i, j) = normalize(cross(grid(i, j+1), grid(i, j)))
 
-        en1 lives on j-interfaces [I_DIM, J_INTERFACE_DIM, 3], en2 on
-        i-interfaces [I_INTERFACE_DIM, J_DIM, 3]. Both are computed over the
-        full local domain including halos, directly from the d-grid corners.
+        en1 lives on j-interfaces, en2 on i-interfaces.
         """
         dgrid = self._dgrid_xyz_64[:]
 
