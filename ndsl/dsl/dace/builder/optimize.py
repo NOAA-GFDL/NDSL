@@ -146,7 +146,7 @@ def _optimize_for_serial_cpu(
 
     with DaCeProgress("Apply canonicalization and massage loop for vectorization"):
         # Guard block concretization
-        if optimization_config.serial_cpu_vectorization_tweaks.coarsen_guards:
+        if optimization_config.serial_cpu_vectorization.coarsen_guards:
             sink_guards = passes.sink_into_guards
             move = passes.move_statements_to_readers
             coarsen_guards = passes.coarsen_guards
