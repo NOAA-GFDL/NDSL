@@ -93,7 +93,7 @@ class DaceExecutable:
             if self.mode not in [DaCeOrchestration.BuildAndRun, DaCeOrchestration.Run]:
                 raise ValueError(f"Unexpected DaceOrchestration mode `{self.mode}`.")
 
-            with DaCeProgress(self.mode, "Run"):
+            with DaCeProgress("Run"):
                 if self.backend.is_gpu_backend():
                     upload_to_device(list(args) + list(kwargs.values()))
 

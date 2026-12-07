@@ -39,9 +39,7 @@ def get_dace_executable(
     unsafe_mode = os.getenv("NDSL_UNSAFE_MODE", "False").lower() == "true"
 
     if mode == DaCeOrchestration.Run:
-        with DaCeProgress(
-            config.get_orchestrate(), f"Load {dace_program.name} executable..."
-        ):
+        with DaCeProgress(f"Load {dace_program.name} executable..."):
             sdfg_path = get_sdfg_path_from_cache(dace_program.name, config)
             compiled_sdfg, _ = dace_program.load_precompiled_sdfg(
                 str(sdfg_path), *args, **kwargs
@@ -58,9 +56,7 @@ def get_dace_executable(
         and dace_program not in DACE_EXECUTABLE_CACHE  # already cached
     ):
         if is_compiling:
-            with DaCeProgress(
-                config.get_orchestrate(), f"Make {dace_program.name} executable..."
-            ):
+            with DaCeProgress(f"Make {dace_program.name} executable..."):
                 parsed_sdfg = parse_sdfg(
                     dace_program,
                     config,
@@ -78,16 +74,14 @@ def get_dace_executable(
 
         if not is_compiling:
             ndsl_log.info(
-                f"{DaCeProgress.default_prefix(mode)} Rank is not compiling. "
+                "Rank is not compiling. "
                 "Waiting for compilation to end on all other ranks..."
             )
 
         MPI.COMM_WORLD.Barrier()
 
         if not is_compiling:
-            with DaCeProgress(
-                config.get_orchestrate(), f"Load {dace_program.name} executable..."
-            ):
+            with DaCeProgress(f"Load {dace_program.name} executable..."):
                 sdfg_path = get_sdfg_path_from_cache(dace_program.name, config)
                 compiled_sdfg, _ = dace_program.load_precompiled_sdfg(
                     str(sdfg_path), *args, **kwargs
@@ -106,7 +100,7 @@ def get_dace_executable(
 
         # This is a build only, we can now cleanly exit
         if mode == DaCeOrchestration.Build:
-            ndsl_log.info(f"{DaCeProgress.default_prefix(mode)} Build only, exiting.")
+            ndsl_log.info("Build only, exiting.")
             sys.exit(0)
 
     if dace_program not in DACE_EXECUTABLE_CACHE:

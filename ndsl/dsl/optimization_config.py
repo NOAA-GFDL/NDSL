@@ -105,13 +105,24 @@ class OptimizationConfig:
         common_gpu_xforms: bool = False
         """DaCe common xforms bundled in `apply_gpu_transformations`"""
 
+    @dataclass
+    class SerialCPUVectorization:
+        enabled: OptimizationOption = OptimizationOption.AUTO
+        """Enable the auto-vectorizer for the CPU"""
+
+        coarsen_guards: OptimizationOption = OptimizationOption.DO_NOT_APPLY
+        """Sink guards, move code into them then attempt to coarsen them back.
+        This is an expansive optimization with a very narrow field of application.
+
+        Dev NOTE: Deactivated by default, as we found a fault in it's generation."""
+
+    serial_cpu_vectorization: SerialCPUVectorization = field(
+        default_factory=SerialCPUVectorization
+    )
+    """Series of transformed aimed at helping the generic compiler do auto-vectorization for AVX instructions."""
+
     stree: Tree = field(default_factory=Tree)
     """Schedule Tree optimization options"""
-
-    serial_cpu_vectorization: OptimizationOption = OptimizationOption.AUTO
-    """
-    Series of transformed aimed at helping the generic compiler do auto-vectorization for AVX instructions.
-    """
 
     gpu: GPU = field(default_factory=GPU)
     """GPU-only optimization options"""
@@ -196,11 +207,11 @@ class OptimizationConfig:
                 else:
                     self.hint = OptimizationHint.PARALLEL
 
-        if self.serial_cpu_vectorization is OptimizationOption.AUTO:
+        if self.serial_cpu_vectorization.enabled is OptimizationOption.AUTO:
             if not backend.is_gpu_backend() and omp_num_thread <= 1:
-                self.serial_cpu_vectorization = OptimizationOption.APPLY
+                self.serial_cpu_vectorization.enabled = OptimizationOption.APPLY
             else:
-                self.serial_cpu_vectorization = OptimizationOption.DO_NOT_APPLY
+                self.serial_cpu_vectorization.enabled = OptimizationOption.DO_NOT_APPLY
 
         if self.stree.kernelize == OptimizationOption.AUTO:
             self.stree.kernelize = (

@@ -11,7 +11,7 @@ from gt4py.cartesian.gtscript import PARALLEL, computation, interval
 import ndsl.xumpy as xp
 from ndsl import ndsl_log
 from ndsl.config import Backend
-from ndsl.dsl.dace.dace_config import DaceConfig, DaCeOrchestration
+from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.dsl.stencil import CompilationConfig, FrozenStencil, StencilConfig
 from ndsl.dsl.typing import Float, FloatField
 from ndsl.optional_imports import cupy as cp
@@ -20,21 +20,16 @@ from ndsl.optional_imports import cupy as cp
 class DaCeProgress:
     """Rough timer & log for major operations of DaCe build stack."""
 
-    def __init__(self, mode: DaCeOrchestration, label: str) -> None:
-        self.prefix = DaCeProgress.default_prefix(mode)
+    def __init__(self, label: str) -> None:
         self.label = label
 
-    @classmethod
-    def default_prefix(cls, mode: DaCeOrchestration) -> str:
-        return f"[{mode}]"
-
     def __enter__(self) -> None:
-        ndsl_log.debug(f"{self.prefix} {self.label}...")
+        ndsl_log.debug(f"{self.label}...")
         self.start = time.time()
 
     def __exit__(self, _type, _val, _traceback) -> None:  # type: ignore
         elapsed = time.time() - self.start
-        ndsl_log.debug(f"{self.prefix} {self.label}...{elapsed:.2f}s.")
+        ndsl_log.debug(f"{self.label}...{elapsed:.2f}s.")
 
 
 def _is_ref(sd: dace.sdfg.SDFG, aname: str) -> bool:

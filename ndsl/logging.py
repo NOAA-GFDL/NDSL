@@ -5,6 +5,8 @@ from typing import Annotated
 
 from ndsl.comm.mpi import MPI
 
+_logger = logging.getLogger(__name__)
+
 # Python log levels are hierarchical. The following dict is sorted by
 # severity. Setting the log level to "info" means that "info" and everything
 # more severe (e.g. "warning") will be logged.
@@ -39,10 +41,10 @@ class LogLowerLevelsOnRankZeroOnly(logging.Filter):
 def _get_log_level(default: str = "info") -> str:
     loglevel = os.getenv("NDSL_LOGLEVEL", default).lower()
 
-    if loglevel in AVAILABLE_LOG_LEVELS.keys():
+    if loglevel in AVAILABLE_LOG_LEVELS:
         return loglevel
 
-    logging.warning(
+    _logger.warning(
         f"Unknown log level '{loglevel}', falling back to '{default}'. Valid values are: {AVAILABLE_LOG_LEVELS.keys()}."
     )
     return default
@@ -58,8 +60,7 @@ def _ndsl_logger() -> logging.Logger:
     handler.setLevel(AVAILABLE_LOG_LEVELS[log_level])
     formatter = logging.Formatter(
         fmt=(
-            f"%(asctime)s|%(levelname)s|rank {MPI.COMM_WORLD.Get_rank()}|"
-            "%(name)s:%(message)s"
+            f"%(asctime)s|%(levelname)s|rank {MPI.COMM_WORLD.Get_rank()}|" "%(message)s"
         ),
         datefmt="%Y-%m-%d %H:%M:%S",
     )
@@ -83,7 +84,7 @@ def _ndsl_logger_on_rank_0() -> logging.Logger:
         formatter = logging.Formatter(
             fmt=(
                 f"%(asctime)s|%(levelname)s|rank {MPI.COMM_WORLD.Get_rank()}|"
-                ": %(message)s"
+                "%(message)s"
             ),
             datefmt="%Y-%m-%d %H:%M:%S",
         )
