@@ -8,13 +8,20 @@ description: Load when updating or debugging and existing port of Fortran to NDS
 Porting numerical Fortran to NDSL (GT4Py/DaCe) python. Applies to stencil
 porting and correction in an existing port.
 
-## IMPORTANT: Pre-requisite
+## IMPORTANT: Pre-requisite — ALWAYS ASK, NEVER SEARCH
 
-1. You need the Fortran reference. If not given by the user
-request it and do not do any work until you have check the reference does exists
-2. You can also use the previous version of the reference Fortran. Request
-it from the user but it is optional. If not given, feedback it to the user
-and carry forward.
+1. You need the Fortran reference from the user. If the user has not given
+   you a path or content for the reference Fortran file in their request,
+   you MUST ask the user for it as your first action — before any file
+   reads, greps, or searches. Do NOT search the filesystem, other repos,
+   or the web for a Fortran file that might be the reference. Searching
+   wastes time and can pick the wrong version. Ask: "Which Fortran file
+   is the source of truth for this port?" and wait for the answer.
+2. Do not do any porting work until the user has provided the reference
+   and you have read the relevant subroutine end to end.
+3. You can also use the previous version of the reference Fortran. Request
+   it from the user but it is optional. If not given, feedback it to the user
+   and carry forward.
 
 ## Correcting the DSL against one Fortran source of truth
 
