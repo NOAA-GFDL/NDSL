@@ -78,63 +78,63 @@ def _get_displs(counts: list) -> list:
     return displs
 
 
-class BoundaryConditionCommunicator:
-    """
-    Communicator class handling communication of boundary
-    condition data to ranks on edges of domain. The _sub_comm
-    attributes are split from the _main_comm communicator
-    based on their edge position; top, bottom, left, right.
-    Every instance of the BoundaryCondition class will carry
-    four attributes which are instances of the BoundaryConditionCommunicator
-    class; one for each edge.
-    """
+# class BoundaryConditionCommunicator:
+#     """
+#     Communicator class handling communication of boundary
+#     condition data to ranks on edges of domain. The _sub_comm
+#     attributes are split from the _main_comm communicator
+#     based on their edge position; top, bottom, left, right.
+#     Every instance of the BoundaryCondition class will carry
+#     four attributes which are instances of the BoundaryConditionCommunicator
+#     class; one for each edge.
+#     """
 
-    _main_comm: Communicator
-    _sub_comm: CommABC
-    _pelist: list
-    _location: str
+#     _main_comm: Communicator
+#     _sub_comm: CommABC
+#     _pelist: list
+#     _location: str
 
-    def __init__(self, main_comm: Communicator, location: int, main_group):
-        """
-        This method initializes a subcommunicator for a specified edge position
-        """
-        self._main_comm = main_comm
-        self._location = EdgeLocation(location).name
-        match location:
-            case 1:
-                for n in range(layout[1]):
-                    pelist.append(layout[1] * (layout[1] - 1) + n)
-                self._color = 1 if self._main_comm.rank in pelist else 0
-            case 2:
-                for n in range(layout[1]):
-                    pelist.append(n)
-                self._color = 1 if self._main_comm.rank in pelist else 0
-            case 3:
-                for n in range(layout[0]):
-                    pelist.append(layout[0] * n)
-                self._color = 1 if self._main_comm.rank in pelist else 0
-            case 4:
-                for n in range(layout[0]):
-                    pelist.append(layout[0] * (n + 1) - 1)
-                self._color = 1 if self._main_comm.rank in pelist else 0
-            case _:
-                raise ValueError(f"{location} is not an edge position")
+#     def __init__(self, main_comm: Communicator, location: int, main_group):
+#         """
+#         This method initializes a subcommunicator for a specified edge position
+#         """
+#         self._main_comm = main_comm
+#         self._location = EdgeLocation(location).name
+#         match location:
+#             case 1:
+#                 for n in range(layout[1]):
+#                     pelist.append(layout[1] * (layout[1] - 1) + n)
+#                 self._color = 1 if self._main_comm.rank in pelist else 0
+#             case 2:
+#                 for n in range(layout[1]):
+#                     pelist.append(n)
+#                 self._color = 1 if self._main_comm.rank in pelist else 0
+#             case 3:
+#                 for n in range(layout[0]):
+#                     pelist.append(layout[0] * n)
+#                 self._color = 1 if self._main_comm.rank in pelist else 0
+#             case 4:
+#                 for n in range(layout[0]):
+#                     pelist.append(layout[0] * (n + 1) - 1)
+#                 self._color = 1 if self._main_comm.rank in pelist else 0
+#             case _:
+#                 raise ValueError(f"{location} is not an edge position")
 
-        self._sub_comm = self._main_comm.comm.Split(
-            color=self._color, key=self._main_comm.rank
-        )
+#         self._sub_comm = self._main_comm.comm.Split(
+#             color=self._color, key=self._main_comm.rank
+#         )
 
-    @property
-    def rank(self) -> int:
-        return self._sub_comm.Get_rank()
+#     @property
+#     def rank(self) -> int:
+#         return self._sub_comm.Get_rank()
 
-    @property
-    def size(self) -> int:
-        return self._sub_comm.Get_size()
+#     @property
+#     def size(self) -> int:
+#         return self._sub_comm.Get_size()
 
-    @property
-    def location(self) -> str:
-        return self._location
+#     @property
+#     def location(self) -> str:
+#         return self._location
 
     # def sub_scatterv(
     #     self,
@@ -239,118 +239,118 @@ class BoundaryConditionCommunicator:
     #                         : var_shape[2] - kadj,
     #                     ] = recv_buf[:].reshape(shape_list[self.rank])
 
-    def create_bc_data(
-        self,
-        var: Quantity,
-        var_name: str,
-    ) -> xr.DataArray | None:
-        """
-        This method collects boundary condition data from
-        each rank on a boundary. The boundary condition data
-        is then gathered by the main communicator root rank
-        and written to a NetCDF.
-        """
-        sub_da = None
-        if self._color == 1:
-            var_shape = var.shape
-            n_halo = var.metadata.n_halo
-            iadj = 1 if var.dims[0] == "i" else 0
-            jadj = 1 if var.dims[1] == "j" else 0
-            kadj = 1 if (len(var.dims) == 3 and var.dims[2] == "k") else 0
-            shape_list = _shape_list_gen(
-                var_shape=var_shape,
-                pelist_size=self.size,
-                locale=self.location,
-                nhalo=n_halo,
-                i_adj=iadj,
-                j_adj=jadj,
-                k_adj=kadj,
-            )
-            send_buf = np.empty(shape=shape_list[self.rank], dtype=var.dtype).flatten()
-            match self.location:
-                case "top":
-                    js = 0
-                    je = shape_list[self.rank][1]
-                    if self.rank == 0:
-                        js = n_halo
-                        je = shape_list[self.rank][1] + n_halo
-                    if len(var_shape) == 2:
-                        send_buf[:] = var[:n_halo, js:je].flatten()
-                        dim = "size_2D_top"
-                    if len(var_shape) == 3:
-                        send_buf[:] = var[
-                            :n_halo, js:je, : var_shape[2] - kadj
-                        ].flatten()
-                        dim = "size_3D_top"
-                    var_name += "_top"
-                case "bottom":
-                    js = 0
-                    je = shape_list[self.rank][1]
-                    if self.rank == 0:
-                        js = n_halo
-                        je = shape_list[self.rank][1] + n_halo
-                    if len(var_shape) == 2:
-                        send_buf[:] = var[
-                            var_shape[0] - n_halo - 1 : var_shape[0] - 1,
-                            js:je,
-                        ].flatten()
-                        dim = "size_2D_bottom"
-                    if len(var_shape) == 3:
-                        send_buf[:] = var[
-                            var_shape[0] - n_halo - 1 : var_shape[0] - 1,
-                            js:je,
-                            : var_shape[2] - kadj,
-                        ].flatten()
-                        dim = "size_3D_bottom"
-                    var_name += "_bottom"
-                case "left":
-                    if len(var_shape) == 2:
-                        send_buf[:] = var[
-                            : var_shape[0] - iadj,
-                            :n_halo,
-                        ].flatten()
-                        dim = "size_2D_left"
-                    if len(var_shape) == 3:
-                        send_buf[:] = var[
-                            : var_shape[0] - iadj,
-                            :n_halo,
-                            : var_shape[2] - kadj,
-                        ].flatten()
-                        dim = "size_3D_left"
-                    var_name += "_left"
-                case "right":
-                    if len(var_shape) == 2:
-                        send_buf[:] = var[
-                            : var_shape[0] - iadj,
-                            var_shape[1] - n_halo - 1 : var_shape[1] - 1,
-                        ].flatten()
-                        dim = "size_2D_right"
-                    if len(var_shape) == 3:
-                        send_buf[:] = var[
-                            : var_shape[0] - iadj,
-                            var_shape[1] - n_halo - 1 : var_shape[1] - 1,
-                            : var_shape[2] - kadj,
-                        ].flatten()
-                        dim = "size_3D_right"
-                    var_name += "_right"
-            if self.rank == 0:
-                sendcounts = [np.prod(shape_list[n]) for n in range(self.size)]
-                displs = _get_displs(sendcounts)
-                temp = np.empty(shape=sum(sendcounts), dtype=var.dtype)
-                datatype = get_mpi_type(var[:])
-            else:
-                sendcounts = None
-                displs = None
-                temp = None
-                datatype = None
-            self._sub_comm.Gatherv(
-                send_buf, [temp, sendcounts, displs, datatype], root=0
-            )
-            if self.rank == 0:
-                sub_da = xr.DataArray(data=temp, dims=[dim], name=var_name)
-            return sub_da
-        else:
-            return None
+    # def create_bc_data(
+    #     self,
+    #     var: Quantity,
+    #     var_name: str,
+    # ) -> xr.DataArray | None:
+    #     """
+    #     This method collects boundary condition data from
+    #     each rank on a boundary. The boundary condition data
+    #     is then gathered by the main communicator root rank
+    #     and written to a NetCDF.
+    #     """
+    #     sub_da = None
+    #     if self._color == 1:
+    #         var_shape = var.shape
+    #         n_halo = var.metadata.n_halo
+    #         iadj = 1 if var.dims[0] == "i" else 0
+    #         jadj = 1 if var.dims[1] == "j" else 0
+    #         kadj = 1 if (len(var.dims) == 3 and var.dims[2] == "k") else 0
+    #         shape_list = _shape_list_gen(
+    #             var_shape=var_shape,
+    #             pelist_size=self.size,
+    #             locale=self.location,
+    #             nhalo=n_halo,
+    #             i_adj=iadj,
+    #             j_adj=jadj,
+    #             k_adj=kadj,
+    #         )
+    #         send_buf = np.empty(shape=shape_list[self.rank], dtype=var.dtype).flatten()
+    #         match self.location:
+    #             case "top":
+    #                 js = 0
+    #                 je = shape_list[self.rank][1]
+    #                 if self.rank == 0:
+    #                     js = n_halo
+    #                     je = shape_list[self.rank][1] + n_halo
+    #                 if len(var_shape) == 2:
+    #                     send_buf[:] = var[:n_halo, js:je].flatten()
+    #                     dim = "size_2D_top"
+    #                 if len(var_shape) == 3:
+    #                     send_buf[:] = var[
+    #                         :n_halo, js:je, : var_shape[2] - kadj
+    #                     ].flatten()
+    #                     dim = "size_3D_top"
+    #                 var_name += "_top"
+    #             case "bottom":
+    #                 js = 0
+    #                 je = shape_list[self.rank][1]
+    #                 if self.rank == 0:
+    #                     js = n_halo
+    #                     je = shape_list[self.rank][1] + n_halo
+    #                 if len(var_shape) == 2:
+    #                     send_buf[:] = var[
+    #                         var_shape[0] - n_halo - 1 : var_shape[0] - 1,
+    #                         js:je,
+    #                     ].flatten()
+    #                     dim = "size_2D_bottom"
+    #                 if len(var_shape) == 3:
+    #                     send_buf[:] = var[
+    #                         var_shape[0] - n_halo - 1 : var_shape[0] - 1,
+    #                         js:je,
+    #                         : var_shape[2] - kadj,
+    #                     ].flatten()
+    #                     dim = "size_3D_bottom"
+    #                 var_name += "_bottom"
+    #             case "left":
+    #                 if len(var_shape) == 2:
+    #                     send_buf[:] = var[
+    #                         : var_shape[0] - iadj,
+    #                         :n_halo,
+    #                     ].flatten()
+    #                     dim = "size_2D_left"
+    #                 if len(var_shape) == 3:
+    #                     send_buf[:] = var[
+    #                         : var_shape[0] - iadj,
+    #                         :n_halo,
+    #                         : var_shape[2] - kadj,
+    #                     ].flatten()
+    #                     dim = "size_3D_left"
+    #                 var_name += "_left"
+    #             case "right":
+    #                 if len(var_shape) == 2:
+    #                     send_buf[:] = var[
+    #                         : var_shape[0] - iadj,
+    #                         var_shape[1] - n_halo - 1 : var_shape[1] - 1,
+    #                     ].flatten()
+    #                     dim = "size_2D_right"
+    #                 if len(var_shape) == 3:
+    #                     send_buf[:] = var[
+    #                         : var_shape[0] - iadj,
+    #                         var_shape[1] - n_halo - 1 : var_shape[1] - 1,
+    #                         : var_shape[2] - kadj,
+    #                     ].flatten()
+    #                     dim = "size_3D_right"
+    #                 var_name += "_right"
+    #         if self.rank == 0:
+    #             sendcounts = [np.prod(shape_list[n]) for n in range(self.size)]
+    #             displs = _get_displs(sendcounts)
+    #             temp = np.empty(shape=sum(sendcounts), dtype=var.dtype)
+    #             datatype = get_mpi_type(var[:])
+    #         else:
+    #             sendcounts = None
+    #             displs = None
+    #             temp = None
+    #             datatype = None
+    #         self._sub_comm.Gatherv(
+    #             send_buf, [temp, sendcounts, displs, datatype], root=0
+    #         )
+    #         if self.rank == 0:
+    #             sub_da = xr.DataArray(data=temp, dims=[dim], name=var_name)
+    #         return sub_da
+    #     else:
+    #         return None
 
 
 class BoundaryCondition:
@@ -361,10 +361,10 @@ class BoundaryCondition:
     var_list: list[str]
     _location: int
     _main_comm: Communicator
-    sub_comm_top: BoundaryConditionCommunicator | None
-    sub_comm_bottom: BoundaryConditionCommunicator | None
-    sub_comm_left: BoundaryConditionCommunicator | None
-    sub_comm_right: BoundaryConditionCommunicator | None
+    sub_comm_top: Communicator | None
+    sub_comm_bottom: Communicator | None
+    sub_comm_left: Communicator | None
+    sub_comm_right: Communicator | None
 
     def __init__(
         self,
@@ -422,8 +422,6 @@ class BoundaryCondition:
             self.sub_comm_right = self._main_comm.Create_group(right_group)
             right_group.Free()
         main_group.Free()
-        # if self.sub_comm_right is not None:
-        #     print(f"{self.sub_comm_right.Get_rank()}, {self._main_comm.rank}, {self.sub_comm_right.size}")
         self.var_list = []
         file_bytes = None
         if file is not None:
@@ -813,30 +811,11 @@ class BoundaryCondition:
                     )
                     if self.sub_comm_right.Get_rank() == 0:
                         right_da = xr.DataArray(data=temp, dims=[dim], name=var_name + "_right")
-                # top_da = self.sub_comm_top.create_bc_data(
-                #     var=var,
-                #     var_name=var_name,
-                # )
-                # bottom_da = self.sub_comm_bottom.create_bc_data(
-                #     var=var,
-                #     var_name=var_name,
-                # )
-                # left_da = self.sub_comm_left.create_bc_data(
-                #     var=var,
-                #     var_name=var_name,
-                # )
-                # right_da = self.sub_comm_right.create_bc_data(
-                #     var=var,
-                #     var_name=var_name,
-                # )
                 gather_top = self._main_comm.comm.gather(top_da, root=0)
                 gather_bottom = self._main_comm.comm.gather(bottom_da, root=0)
                 gather_right = self._main_comm.comm.gather(right_da, root=0)
                 gather_left = self._main_comm.comm.gather(left_da, root=0)
                 if self._main_comm.rank == 0:
-                    # gather_total = (
-                    #     gather_top + gather_bottom + gather_left + gather_right
-                    # )
                     gather_total = (gather_top + gather_bottom + gather_left + gather_right)
                     for da in gather_total:
                         if da is not None:
