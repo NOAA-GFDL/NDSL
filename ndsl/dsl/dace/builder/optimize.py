@@ -358,7 +358,7 @@ def optimize_full_program_sdfg(
         with DaCeProgress("Simplify (post-stree conversion)"):
             _simplify(parsed_sdfg)
 
-    if optimization_config.serial_cpu_vectorization:
+    if optimization_config.serial_cpu_vectorization.enabled:
         parsed_sdfg = _optimize_for_serial_cpu(
             config,
             optimization_config,
