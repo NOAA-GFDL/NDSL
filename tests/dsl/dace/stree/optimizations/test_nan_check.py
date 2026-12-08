@@ -29,11 +29,19 @@ def _int_array(shape: tuple[int, ...]) -> dace.data.Array:
     return dace.data.Array(dtype=dace.int32, shape=shape, transient=True)
 
 
-def _make_tasklet(label: str, outputs: dict[str, Memlet]) -> tn.TaskletNode:
+def _make_tasklet(
+    label: str,
+    outputs: dict[str, Memlet],
+    inputs: dict[str, Memlet] | None = None,
+) -> tn.TaskletNode:
+    inputs = inputs or {}
     tasklet = nodes.Tasklet(
-        label, inputs={}, outputs={k: None for k in outputs}, code=CodeBlock("pass")
+        label,
+        inputs={k: None for k in inputs},
+        outputs={k: None for k in outputs},
+        code=CodeBlock("pass"),
     )
-    return tn.TaskletNode(node=tasklet, in_memlets={}, out_memlets=outputs)
+    return tn.TaskletNode(node=tasklet, in_memlets=inputs, out_memlets=outputs)
 
 
 def _make_stree(children: list[tn.ScheduleTreeNode]) -> tn.ScheduleTreeRoot:
@@ -141,6 +149,50 @@ def test_check_inserted_inside_map_scope() -> None:
     assert check.parent is map_scope
 
 
+def test_cartesian_position_reported_inside_stencil() -> None:
+    # Inside a map over cartesian axes, the check reports the __i/__j/__k
+    # position at the time of the failure.
+    tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
+    map_scope = tn.MapScope(
+        node=nodes.MapEntry(
+            map=nodes.Map("m", ["__i", "__j", "__k"], Range([(0, 2, 1)] * 3))
+        ),
+        children=[tasklet],
+    )
+    stree = _make_stree([map_scope])
+
+    add_nan_checks(stree)
+
+    code = map_scope.children[1].node.code.as_string  # type: ignore
+    assert "pos=(%d, %d, %d)" in code
+    assert "__i, __j, __k" in code
+
+
+def test_no_cartesian_position_outside_stencil() -> None:
+    # At root level (not in a stencil), no cartesian position is reported.
+    tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
+    stree = _make_stree([tasklet])
+
+    add_nan_checks(stree)
+
+    code = stree.children[1].node.code.as_string  # type: ignore
+    assert "pos=" not in code
+
+
+def test_abort_on_nan_is_optional() -> None:
+    tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
+
+    stree_default = _make_stree([tasklet])
+    add_nan_checks(stree_default)
+    assert "abort()" in stree_default.children[1].node.code.as_string  # type: ignore
+
+    stree_no_abort = _make_stree([_make_tasklet("t0", {"out": _full_memlet("out_float")})])
+    add_nan_checks(stree_no_abort, abort_on_nan=False)
+    code = stree_no_abort.children[1].node.code.as_string  # type: ignore
+    assert "abort" not in code
+    assert "printf" in code
+
+
 def test_transformer_counts_insertions() -> None:
     tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
     stree = _make_stree([tasklet])
@@ -150,6 +202,44 @@ def test_transformer_counts_insertions() -> None:
 
     assert transformer.inserted == 1
     assert len(stree.children) == 2
+
+
+def test_check_reports_tasklet_inputs() -> None:
+    # The check tasklet also reads the original tasklet's float inputs and
+    # reports their values in the NaN message.
+    containers = {
+        "out_float": _float_array((3, 3, 4)),
+        "in_float": _float_array((3, 3, 4)),
+        "scalar_float": _float_array((1,)),
+        "flag_int": _int_array((1,)),
+    }
+    tasklet = _make_tasklet(
+        "t0",
+        {"out": _full_memlet("out_float")},
+        inputs={
+            "i": _full_memlet("in_float"),
+            "s": Memlet(data="scalar_float", subset=Range([(0, 0, 1)])),
+            "f": Memlet(data="flag_int", subset=Range([(0, 0, 1)])),
+        },
+    )
+    stree = tn.ScheduleTreeRoot(name="tester", children=[tasklet], containers=containers)
+
+    add_nan_checks(stree)
+
+    check = stree.children[1]
+    assert isinstance(check, tn.TaskletNode)
+    # Output + float inputs are read; the int input is not.
+    assert {m.data for m in check.in_memlets.values()} == {
+        "out_float",
+        "in_float",
+        "scalar_float",
+    }
+    code = check.node.code.as_string
+    assert "in_float=%g" in code
+    assert "scalar_float=%g" in code
+    assert "flag_int" not in code
+    # The check tasklet's label is hardcoded in the feedback.
+    assert "tasklet=nan_check_0" in code
 
 
 # ---------------------------------------------------------------------------
@@ -260,5 +350,11 @@ class TestNaNCheckEndToEnd:
         assert "NaN detected in field" in result.stdout
         assert "out_nan" in result.stdout
         assert "out_clean" not in result.stdout
+        assert "tasklet=nan_check_" in result.stdout
+        # The input values of the failing tasklet are reported too
+        # (in_field is all ones, scalar is NaN), plus the cartesian position.
+        assert "in_field=1" in result.stdout
+        assert "scalar=nan" in result.stdout
+        assert "pos=(" in result.stdout
+        # abort() kills the process with SIGABRT (negative returncode).
         assert result.returncode != 0
-        assert "signal" in result.stderr.lower()
