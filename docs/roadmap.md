@@ -4,7 +4,11 @@ We are building NDSL in the open. On this page we'll start to share our public r
 
 ## 2026.12.x
 
-- :sparkle: More metric terms
+- :robot: Agentic skills
+    - NDSL-Fortran port upgrade
+    - NDSL-Fortran port
+    - NDSL code review
+- :sparkles: More metric terms
     - `ec1` / `ec2`: x/y/z cartesian unit vectors at cell centers
     - `en1` / `en2`: x/y/z cartesian unit normals on edges
 - :beetle: Fixed compiler flags for arm-based MacOS hardware
