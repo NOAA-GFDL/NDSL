@@ -61,7 +61,9 @@ class OrchestratedCode:
                 merger=OptimizationConfig.Tree.Merger(enabled=True),
                 kernelize=OptimizationOption.DO_NOT_APPLY,
             ),
-            serial_cpu_vectorization=OptimizationOption.DO_NOT_APPLY,
+            serial_cpu_vectorization=OptimizationConfig.SerialCPUVectorization(
+                enabled=OptimizationOption.DO_NOT_APPLY
+            ),
             hint=hint,
         )
         orchestratable_methods = [
@@ -98,7 +100,9 @@ class OrchestratedCode:
                     ),
                     kernelize=OptimizationOption.DO_NOT_APPLY,
                 ),
-                serial_cpu_vectorization=OptimizationOption.DO_NOT_APPLY,
+                serial_cpu_vectorization=OptimizationConfig.SerialCPUVectorization(
+                    enabled=OptimizationOption.DO_NOT_APPLY
+                ),
             ),
         )
 
@@ -118,7 +122,9 @@ class OrchestratedCode:
                     ),
                     kernelize=OptimizationOption.AUTO,
                 ),
-                serial_cpu_vectorization=OptimizationOption.DO_NOT_APPLY,
+                serial_cpu_vectorization=OptimizationConfig.SerialCPUVectorization(
+                    enabled=OptimizationOption.DO_NOT_APPLY
+                ),
                 hint=hint,
             ),
         )

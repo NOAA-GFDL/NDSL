@@ -76,6 +76,14 @@ class HorizontalGridData:
     ee2: Quantity
     es1: Quantity
     ew2: Quantity
+    ec1: Quantity
+    """x/y/z cartesian unit vectors at cell centers (e1 direction)"""
+    ec2: Quantity
+    """x/y/z cartesian unit vectors at cell centers (e2 direction)"""
+    en1: Quantity
+    """x/y/z cartesian unit normals at north/south (j-interface) edges"""
+    en2: Quantity
+    """x/y/z cartesian unit normals at west/east (i-interface) edges"""
     a11: Quantity
     a12: Quantity
     a21: Quantity
@@ -112,6 +120,10 @@ class HorizontalGridData:
             ee2=metric_terms.ee2,
             es1=metric_terms.es1,
             ew2=metric_terms.ew2,
+            ec1=metric_terms.ec1,
+            ec2=metric_terms.ec2,
+            en1=metric_terms.en1,
+            en2=metric_terms.en2,
             a11=metric_terms.a11,
             a12=metric_terms.a12,
             a21=metric_terms.a21,
@@ -498,6 +510,26 @@ class GridData:
     @property
     def ew2(self) -> Quantity:
         return self._horizontal_data.ew2
+
+    @property
+    def ec1(self) -> Quantity:
+        """x/y/z cartesian unit vectors at cell centers (e1 direction)"""
+        return self._horizontal_data.ec1
+
+    @property
+    def ec2(self) -> Quantity:
+        """x/y/z cartesian unit vectors at cell centers (e2 direction)"""
+        return self._horizontal_data.ec2
+
+    @property
+    def en1(self) -> Quantity:
+        """x/y/z cartesian unit normals at north/south (j-interface) edges"""
+        return self._horizontal_data.en1
+
+    @property
+    def en2(self) -> Quantity:
+        """x/y/z cartesian unit normals at west/east (i-interface) edges"""
+        return self._horizontal_data.en2
 
     @property
     def a11(self):

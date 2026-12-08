@@ -28,9 +28,7 @@ def parse_sdfg(
         is_topmost_code: internal - use to label the code properly
     """
 
-    with DaCeProgress(
-        config.get_orchestrate(), f"Parse code of {dace_program.name} to SDFG"
-    ):
+    with DaCeProgress(f"Parse code of {dace_program.name} to SDFG"):
         sdfg = dace_program.to_sdfg(
             *args,
             save=False,
