@@ -675,8 +675,8 @@ wheels = [
 
 [[package]]
 name = "dace"
-version = "2.0.0a10"
-source = { git = "https://github.com/FlorianDeconinck/dace.git?rev=2d350db901840d7024a707a299c28b7b4b1f951c#2d350db901840d7024a707a299c28b7b4b1f951c" }
+version = "2.0.0b2"
+source = { git = "https://github.com/romanc/dace.git?rev=65615ef2ff8682b720bdc12299f6b9aef0809efc#65615ef2ff8682b720bdc12299f6b9aef0809efc" }
 dependencies = [
     { name = "astunparse" },
     { name = "click" },
@@ -1008,8 +1008,8 @@ wheels = [
 
 [[package]]
 name = "gt4py"
-version = "1.2.3.post6+29242f13"
-source = { git = "https://github.com/Gridtools/gt4py.git?rev=29242f13d1ebee5576eceb1c8db147894e021e89#29242f13d1ebee5576eceb1c8db147894e021e89" }
+version = "1.2.6"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "attrs" },
@@ -1039,6 +1039,10 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "versioningit" },
     { name = "xxhash" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3e/83/45acb37c7ceabbc0a5ca60129f203d20885b813563930220e5f2bdabfae8/gt4py-1.2.6.tar.gz", hash = "sha256:65c32f3aaa78af05d476ec29e1be673c02f813e3ccabf86f16718cf90f486b32", size = 923573, upload-time = "2026-11-24T12:53:11.12Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/25/ad/fa3030d3721a7b329b989e9c74855cb967096d428ff566d46eda03551552/gt4py-1.2.6-py3-none-any.whl", hash = "sha256:ba2c257319344251b2010ef404083c88017c03550d467d4de3c3a3bde9ce9748", size = 1156993, upload-time = "2026-11-24T12:53:09.482Z" },
 ]
 
 [[package]]
@@ -1807,11 +1811,11 @@ requires-dist = [
     { name = "cftime" },
     { name = "cupy-cuda12x", marker = "extra == 'cuda12'", specifier = ">=12.0" },
     { name = "cupy-cuda13x", marker = "extra == 'cuda13'", specifier = ">=14.0" },
-    { name = "dace", git = "https://github.com/FlorianDeconinck/dace.git?rev=2d350db901840d7024a707a299c28b7b4b1f951c" },
+    { name = "dace", git = "https://github.com/romanc/dace.git?rev=65615ef2ff8682b720bdc12299f6b9aef0809efc" },
     { name = "dacite" },
     { name = "dask" },
     { name = "f90nml", specifier = ">=1.1.0" },
-    { name = "gt4py", git = "https://github.com/Gridtools/gt4py.git?rev=29242f13d1ebee5576eceb1c8db147894e021e89" },
+    { name = "gt4py", specifier = ">=1.2.6" },
     { name = "h5netcdf" },
     { name = "h5py" },
     { name = "ipykernel", marker = "extra == 'demos'" },
