@@ -3,6 +3,7 @@ from .cartesian_merge import CartesianMergePipeline
 from .clean_tree import CleanUpScheduleTree
 from .kernelize_maps import KernelizeMaps
 from .local_optimizations import LocalOptimizations
+from .nan_check import NaNCheck, add_nan_checks
 from .off_grid_conditionals import (
     ExtractOffGridConditionals,
     InlineOffGridConditionals,
@@ -18,6 +19,8 @@ __all__ = [
     "CleanUpScheduleTree",
     "KernelizeMaps",
     "LocalOptimizations",
+    "NaNCheck",
+    "add_nan_checks",
     "ExtractOffGridConditionals",
     "InlineOffGridConditionals",
     "MergeConditionals",
