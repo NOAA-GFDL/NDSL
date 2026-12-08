@@ -46,6 +46,7 @@ class Debugger:
     dir_name: str = "./"
     save_all: bool = False
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
+    nan_checker: bool = False
 
     # Runtime data
     rank: int = -1
