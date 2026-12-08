@@ -2435,8 +2435,12 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        en1_64[:-1, :, :3] = normalize_xyz(np.cross(dgrid[:-1, :, :3], dgrid[1:, :, :3]))
-        en2_64[:, :-1, :3] = normalize_xyz(np.cross(dgrid[:, 1:, :3], dgrid[:, :-1, :3]))
+        en1_64[:-1, :, :3] = normalize_xyz(
+            np.cross(dgrid[:-1, :, :3], dgrid[1:, :, :3])
+        )
+        en2_64[:, :-1, :3] = normalize_xyz(
+            np.cross(dgrid[:, 1:, :3], dgrid[:, :-1, :3])
+        )
 
         en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
         en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
