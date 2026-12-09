@@ -1,6 +1,9 @@
 from typing import Any
 
-from gt4py.cartesian.gtscript import (
+from ndsl import NDSLRuntime, QuantityFactory, StencilFactory, WrappedHaloUpdater
+from ndsl.comm.communicator import Communicator
+from ndsl.constants import I_DIM, I_INTERFACE_DIM, J_DIM, J_INTERFACE_DIM, K_DIM
+from ndsl.dsl.gt4py import (
     __INLINED,
     PARALLEL,
     computation,
@@ -8,14 +11,8 @@ from gt4py.cartesian.gtscript import (
     interval,
     region,
 )
-
-from ndsl.comm.communicator import Communicator
-from ndsl.constants import I_DIM, I_INTERFACE_DIM, J_DIM, J_INTERFACE_DIM, K_DIM
-from ndsl.dsl.dace.wrapped_halo_exchange import WrappedHaloUpdater
-from ndsl.dsl.stencil import StencilFactory
 from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ
 from ndsl.grid.helper import GridData
-from ndsl.initialization.allocator import QuantityFactory
 
 A1 = Float(0.5625)
 A2 = Float(-0.0625)
@@ -76,10 +73,10 @@ def ord2_transform(
     For other grid types, uses simple averaging.
 
     Args:
-        u (in)  : x-wind on D-grid
-        v (in)  : y-wind on D-grid
-        dx (in) : grid spacing in x-direction
-        dy (in) : grid spacing in y-direction
+        u (in): x-wind on D-grid
+        v (in): y-wind on D-grid
+        dx (in): grid spacing in x-direction
+        dy (in): grid spacing in y-direction
         a11 (in): ?
         a12 (in): ?
         a21 (in): ?
@@ -126,10 +123,10 @@ def ord4_transform(
     For other grid types, uses a fourth-order centered average.
 
     Args:
-        u (in)  : x-wind on D-grid
-        v (in)  : y-wind on D-grid
-        dx (in) : grid spacing in x-direction
-        dy (in) : grid spacing in y-direction
+        u (in): x-wind on D-grid
+        v (in): y-wind on D-grid
+        dx (in): grid spacing in x-direction
+        dy (in): grid spacing in y-direction
         a11 (in): ?
         a12 (in): ?
         a21 (in): ?
@@ -162,10 +159,10 @@ def ord4_transform(
             va = A2 * (v[-1, 0, 0] + v[2, 0, 0]) + A1 * (v + v[1, 0, 0])
 
 
-class CubedToLatLon:
+class CubedToLatLon(NDSLRuntime):
     """
-    Move winds fron cube-sphere coordinate onto a lat-lon coordinate using
-    2nd or 4th interpolation
+    Move winds from cube-sphere coordinate onto a lat-lon coordinate using
+    2nd or 4th order interpolation
 
     Fortran name is `cubed_to_latlon`.
     """
@@ -182,13 +179,15 @@ class CubedToLatLon:
     ):
         """
         Initializes stencils to use either 2nd or 4th order of interpolation
-        based on namelist setting
+        based on the given order
 
         Args:
             stencil_factory: creates stencils
             grid_data: object with metric terms
             order: Order of interpolation, must be 2 or 4
         """
+        super().__init__(stencil_factory)
+
         grid_indexing = stencil_factory.grid_indexing
         isc = grid_indexing.isc
         jsc = grid_indexing.jsc
