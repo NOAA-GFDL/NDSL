@@ -16,7 +16,7 @@ timestep_name: TopClassName
 save_from_timestep: 3
 save_all: False
 dir_name: ./my/local/path
-save_compute_domain_only: False
+compute_domain_only: False
 ```
 
 Functions:

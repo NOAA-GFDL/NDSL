@@ -2,6 +2,7 @@ import dataclasses
 import numbers
 import os
 import pathlib
+import sys
 from typing import Any
 
 import pandas as pd
@@ -156,6 +157,7 @@ class Debugger:
             return
 
         call_index = self.calls_count.get(savename, 0)
+        nan_found = False
         for name, data in data_as_dict.items():
             if isinstance(data, Quantity):
                 arr = data.field if self.compute_domain_only else data[:]
@@ -168,3 +170,7 @@ class Debugger:
                     f"[Debugger] NaN detected in field '{name}' of stencil "
                     f"'{savename}' at call index {call_index}"
                 )
+                nan_found = True
+
+        if nan_found:
+            sys.exit(-1)
