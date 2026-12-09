@@ -9,7 +9,6 @@ from gt4py.cartesian.gtscript import (
     region,
 )
 
-import ndsl.dsl.gt4py_utils as utils
 from ndsl.comm.communicator import Communicator
 from ndsl.constants import I_DIM, I_INTERFACE_DIM, J_DIM, J_INTERFACE_DIM, K_DIM
 from ndsl.dsl.dace.wrapped_halo_exchange import WrappedHaloUpdater
@@ -18,13 +17,13 @@ from ndsl.dsl.typing import Float, FloatField, FloatFieldIJ
 from ndsl.grid.helper import GridData
 from ndsl.initialization.allocator import QuantityFactory
 
-A1 = 0.5625
-A2 = -0.0625
-C1 = 1.125
-C2 = -0.125
+A1 = Float(0.5625)
+A2 = Float(-0.0625)
+C1 = Float(1.125)
+C2 = Float(-0.125)
 
 
-def mock_exchange(
+def _mock_exchange(
     quantity: Any,
     domain_2d: list[list],
 ) -> None:
@@ -57,8 +56,7 @@ def mock_exchange(
     ]
 
 
-@utils.mark_untested("This namelist option is not tested")
-def c2l_ord2(
+def ord2_transform(
     u: FloatField,
     v: FloatField,
     dx: FloatFieldIJ,
@@ -71,17 +69,23 @@ def c2l_ord2(
     va: FloatField,
 ) -> None:
     """
+    Second-order interpolation of D-grid winds to A-grid latitude-longitude winds.
+
+    For cube-spheres (grid_type < 4), performs co-variant vorticity-conserving
+    interpolation from the D-grid to cell-center co-variant winds, then transforms to lat-lon coordinates
+    For other grid types, uses simple averaging.
+
     Args:
-        u (in):
-        v (in):
-        dx (in):
-        dy (in):
-        a11 (in):
-        a12 (in):
-        a21 (in):
-        a22 (in):
-        ua (out):
-        va (out):
+        u (in)  : x-wind on D-grid
+        v (in)  : y-wind on D-grid
+        dx (in) : grid spacing in x-direction
+        dy (in) : grid spacing in y-direction
+        a11 (in): ?
+        a12 (in): ?
+        a21 (in): ?
+        a22 (in): ?
+        ua (out): x-wind on A-grid in lat-lon coordinates
+        va (out): y-wind on A-grid in lat-lon coordinates
     """
     from __externals__ import grid_type
 
@@ -113,17 +117,25 @@ def ord4_transform(
     va: FloatField,
 ) -> None:
     """
+    Fourth-order interpolation of D-grid winds to A-grid latitude-longitude winds.
+
+    For cube-spheres  (grid_type < 4), applies a fourth-order interpolation in the
+    interior and a vorticity-conserving co-variant interpolation along the
+    south/north and west/east edges, then transforms to lat-lon coordinates.
+
+    For other grid types, uses a fourth-order centered average.
+
     Args:
-        u (in):
-        v (in):
-        dx (in):
-        dy (in):
-        a11 (in):
-        a12 (in):
-        a21 (in):
-        a22 (in):
-        ua (out):
-        va (out):
+        u (in)  : x-wind on D-grid
+        v (in)  : y-wind on D-grid
+        dx (in) : grid spacing in x-direction
+        dy (in) : grid spacing in y-direction
+        a11 (in): ?
+        a12 (in): ?
+        a21 (in): ?
+        a22 (in): ?
+        ua (out): x-wind on A-grid in lat-lon coordinates
+        va (out): y-wind on A-grid in lat-lon coordinates
     """
     with computation(PARALLEL), interval(...):
         from __externals__ import grid_type, i_end, i_start, j_end, j_start
@@ -152,7 +164,10 @@ def ord4_transform(
 
 class CubedToLatLon:
     """
-    Fortran name is `c2l_ord2`.
+    Move winds fron cube-sphere coordinate onto a lat-lon coordinate using
+    2nd or 4th interpolation
+
+    Fortran name is `cubed_to_latlon`.
     """
 
     def __init__(
@@ -168,6 +183,7 @@ class CubedToLatLon:
         """
         Initializes stencils to use either 2nd or 4th order of interpolation
         based on namelist setting
+
         Args:
             stencil_factory: creates stencils
             grid_data: object with metric terms
@@ -203,11 +219,15 @@ class CubedToLatLon:
         if order == 2:
             self._do_ord4 = False
             halos = (1, 1)
-            func = c2l_ord2
-        else:
+            func = ord2_transform
+        elif order == 4:
             self._do_ord4 = True
             halos = (0, 0)
             func = ord4_transform
+        else:
+            raise NotImplementedError(
+                f"CubedToLatLon with order {order} is not implemented."
+            )
         self._compute_cubed_to_latlon = stencil_factory.from_dims_halo(
             func=func,
             externals={"grid_type": grid_type},
@@ -265,8 +285,8 @@ class CubedToLatLon:
         """
         if self._do_ord4:
             if self.one_rank:
-                mock_exchange(u[:, :-1, :], self._domain)
-                mock_exchange(v[:-1, :, :], self._domain)
+                _mock_exchange(u[:, :-1, :], self._domain)
+                _mock_exchange(v[:-1, :, :], self._domain)
             else:
                 self.u__v.update()
         self._compute_cubed_to_latlon(
