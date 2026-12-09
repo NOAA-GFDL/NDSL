@@ -72,6 +72,8 @@ def ord2_transform(
     interpolation from the D-grid to cell-center co-variant winds, then transforms to lat-lon coordinates
     For other grid types, uses simple averaging.
 
+    Fortran name is `c2l_ord2`.
+
     Args:
         u (in): x-wind on D-grid
         v (in): y-wind on D-grid
@@ -122,6 +124,8 @@ def ord4_transform(
 
     For other grid types, uses a fourth-order centered average.
 
+    Fortran name is `c2l_ord4`.
+    
     Args:
         u (in): x-wind on D-grid
         v (in): y-wind on D-grid
