@@ -10,12 +10,6 @@ from typing import Any, cast
 
 import numpy as np
 from dace.config import Config as DaceConfig
-from gt4py.cartesian import config as gt_config
-from gt4py.cartesian import definitions as gt_definitions
-from gt4py.cartesian import gtscript
-from gt4py.cartesian.definitions import FieldInfo
-from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline, OirPipeline
-from gt4py.cartesian.stencil_object import StencilObject
 
 from ndsl import ndsl_log
 from ndsl.comm.comm_abc import Comm
@@ -54,6 +48,13 @@ from ndsl.initialization import GridSizer
 from ndsl.internal.deferred_type import resolve_deferred_types
 from ndsl.quantity import Quantity
 from ndsl.testing.comparison import LegacyMetric
+
+from gt4py.cartesian import config as gt_config
+from gt4py.cartesian import definitions as gt_definitions
+from gt4py.cartesian import gtscript
+from gt4py.cartesian.definitions import FieldInfo
+from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline, OirPipeline
+from gt4py.cartesian.stencil_object import StencilObject
 
 
 def report_difference(args, kwargs, args_copy, kwargs_copy, function_name, gt_id):  # type: ignore[no-untyped-def]

@@ -1,4 +1,6 @@
 # Import gt4py functions, all future references to gt4py should come through here
+from ndsl.internal.deferred_type import resolve_deferred_types
+
 from gt4py.cartesian.gtscript import (
     __INLINED,
     BACKWARD,
@@ -61,8 +63,6 @@ from gt4py.cartesian.gtscript import (
     trunc,
     types,
 )
-
-from ndsl.internal.deferred_type import resolve_deferred_types
 
 function = lazy_function(before_annotation=resolve_deferred_types)
 

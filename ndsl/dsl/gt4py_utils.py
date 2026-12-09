@@ -4,13 +4,14 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
-from gt4py import storage as gt_storage
 
 from ndsl import ndsl_log, xumpy
 from ndsl.config.backend import Backend
 from ndsl.constants import N_HALO_DEFAULT
 from ndsl.dsl.typing import Float
 from ndsl.optional_imports import cupy as cp
+
+from gt4py import storage as gt_storage
 
 # If True, automatically transfers memory between CPU and GPU (see gt4py.storage)
 managed_memory = True
