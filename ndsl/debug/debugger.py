@@ -42,7 +42,7 @@ class Debugger:
     # Configuration
     stencils_or_class: list[str] = dataclasses.field(default_factory=list)
     track_parameter_by_name: list[str] = dataclasses.field(default_factory=list)
-    save_compute_domain_only: bool = False
+    compute_domain_only: bool = False
     dir_name: str = "./"
     save_all: bool = False
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
@@ -60,7 +60,7 @@ class Debugger:
 
     def _to_xarray(self, data: Any, name: str | None) -> xr.DataArray:
         if isinstance(data, Quantity):
-            if self.save_compute_domain_only:
+            if self.compute_domain_only:
                 mem = data.field
                 shp = data.field.shape
             else:
@@ -145,3 +145,26 @@ class Debugger:
         except ValueError as e:
             ndsl_log.error(f"[DebugInfo] Failure to save {savename}: {e}")
         self.step += 1
+
+    def check_nan(self, data_as_dict: dict, savename: str) -> None:
+        """Check all fields of a stencil call for NaN values.
+
+        If any NaN is found, log the call index and name of the stencil.
+        Controlled by the ``nan_checker`` option.
+        """
+        if not self.nan_checker:
+            return
+
+        call_index = self.calls_count.get(savename, 0)
+        for name, data in data_as_dict.items():
+            if isinstance(data, Quantity):
+                arr = data.field if self.compute_domain_only else data[:]
+            elif hasattr(data, "shape") and hasattr(data, "dtype"):
+                arr = data
+            else:
+                continue
+            if arr.dtype.kind == "f" and bool((arr != arr).any()):
+                ndsl_log.error(
+                    f"[Debugger] NaN detected in field '{name}' of stencil "
+                    f"'{savename}' at call index {call_index}"
+                )

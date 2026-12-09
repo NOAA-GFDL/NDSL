@@ -21,7 +21,7 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
             {
                 "stencils_or_class": ["StencilA"],
                 "track_parameter_by_name": ["alpha"],
-                "save_compute_domain_only": True,
+                "compute_domain_only": True,
                 "dir_name": str(tmp_path),
                 "save_all": False,
                 "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
@@ -37,7 +37,7 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
         assert debugger.rank == 0
         assert debugger.stencils_or_class == ["StencilA"]
         assert debugger.track_parameter_by_name == ["alpha"]
-        assert debugger.save_compute_domain_only is True
+        assert debugger.compute_domain_only is True
         assert debugger.dir_name == str(tmp_path)
         assert debugger.save_all is False
         assert debugger.save_from.ndslruntime_name == "StencilA"
