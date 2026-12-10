@@ -1,7 +1,9 @@
 import dataclasses
+import importlib
 import numbers
 import os
 import pathlib
+from collections.abc import Callable
 from typing import Any
 
 import pandas as pd
@@ -35,6 +37,48 @@ class DebuggerStartFrom:
 
 
 @dataclasses.dataclass
+class CheckerConfig:
+    """Sub-configuration for the value checks run after each stencil call.
+
+    Example YAML::
+
+        checker:
+          nan: true
+          inf: true
+          field_checks:
+            - fields: [delp]
+              check: my_module.check_delp
+    """
+
+    nan: bool = False
+    inf: bool = True
+    field_checks: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    """Custom per-field checks, e.g. ``[{"fields": ["delp"], "check": "my_mod.check_delp"}]``.
+    Each ``check`` is an import path to a callable ``check(field) -> bool``; when it
+    returns True for a field whose name is in ``fields``, the data is dumped and a
+    RuntimeError is raised."""
+
+    # Runtime data
+    _resolved_field_checks: list[tuple[list[str], Callable[[Any], bool]]] = (
+        dataclasses.field(default_factory=list)
+    )
+
+    def __post_init__(self) -> None:
+        for entry in self.field_checks:
+            fields = list(entry.get("fields", []))
+            check_path = entry.get("check", "")
+            try:
+                module_path, func_name = check_path.rsplit(".", 1)
+                check_func = getattr(importlib.import_module(module_path), func_name)
+            except (ValueError, ImportError, AttributeError) as e:
+                ndsl_log.error(
+                    f"[Debugger] Cannot load field check '{check_path}': {e}"
+                )
+                continue
+            self._resolved_field_checks.append((fields, check_func))
+
+
+@dataclasses.dataclass
 class Debugger:
     """Debugger relying on `ndsl.debug.config` for setup capable
     of doing automatic data save on external configuration."""
@@ -46,8 +90,7 @@ class Debugger:
     dir_name: str = "./"
     save_all: bool = False
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
-    nan_checker: bool = False
-    inf_checker: bool = True
+    checker: CheckerConfig = dataclasses.field(default_factory=CheckerConfig)
     execute_only_on_rank: int = -1
 
     # Runtime data
@@ -59,6 +102,8 @@ class Debugger:
     def __post_init__(self) -> None:
         if isinstance(self.save_from, dict):
             self.save_from = DebuggerStartFrom(**self.save_from)
+        if isinstance(self.checker, dict):
+            self.checker = CheckerConfig(**self.checker)
 
     def _to_xarray(self, data: Any, name: str | None) -> xr.DataArray:
         if isinstance(data, Quantity):
@@ -172,12 +217,9 @@ class Debugger:
         """Check all fields of a stencil call for NaN and Inf values.
 
         If any are found, save the data on disk and raise.
-        Controlled by the ``nan_checker`` option.
+        Controlled by the ``checker.nan`` / ``checker.inf`` options.
         """
-        if not self._can_run_on_rank():
-            return
-
-        if not self.nan_checker:
+        if not (self.checker.nan or self.checker.inf):
             return
 
         for name, data in data_as_dict.items():
@@ -189,19 +231,40 @@ class Debugger:
                 continue
             if arr.dtype.kind != "f":
                 continue
-            if name == "delp" and (arr < 0.0).any():
-                self._save_on_disk(data_as_dict, f"NegDelp_{savename}", 0, False)
-                raise RuntimeError(
-                    f"[Debugger] Negative '{name}' in '{savename}. Please panic.'\n"
-                )
-            if bool((arr != arr).any()):
+            if self.checker.nan and bool((arr != arr).any()):
                 self._save_on_disk(data_as_dict, f"NaN_{savename}", 0, False)
                 raise RuntimeError(
                     f"[Debugger] NaN detected in field '{name}' in '{savename}'\n"
                 )
-            if self.inf_checker:  # noqa: SIM102
-                if bool(((arr == float("inf")) | (arr == float("-inf"))).any()):
-                    self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False)
+            if self.checker.inf and bool(
+                ((arr == float("inf")) | (arr == float("-inf"))).any()
+            ):
+                self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False)
+                raise RuntimeError(
+                    f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
+                )
+
+    def run_checks(self, data_as_dict: dict, savename: str) -> None:
+        """Run all enabled checks (NaN/Inf and custom field checks)."""
+        if not self._can_run_on_rank():
+            return
+        self.check_nan(data_as_dict, savename)
+        self.check_fields(data_as_dict, savename)
+
+    def check_fields(self, data_as_dict: dict, savename: str) -> None:
+        """Apply user-configured check functions to the matching fields.
+
+        Each ``checker.field_checks`` entry binds a list of field names to a
+        callable ``check(field) -> bool`` (given as an import path in the
+        config). When the callable returns True for a matching field, the data
+        is dumped and a RuntimeError is raised.
+        """
+        for fields, check in self.checker._resolved_field_checks:
+            for name, data in data_as_dict.items():
+                if name not in fields or data is None:
+                    continue
+                if check(data):
+                    self._save_on_disk(data_as_dict, f"Check_{savename}", 0, False)
                     raise RuntimeError(
-                        f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
+                        f"[Debugger] Check failed for field '{name}' in '{savename}'\n"
                     )

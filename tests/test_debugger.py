@@ -199,17 +199,77 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
     assert debug_config.get_debugger(force_reload=True) is None
 
 
-def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+def check_negative(field) -> bool:
+    """Example custom field check: True when any value of the field is negative."""
+    return bool((field[:] < 0).any())
+
+
+def test_field_checks_apply_custom_condition_on_named_field(
+    tmp_path: Path, monkeypatch
+) -> None:
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
-        yaml.dump({"nan_checker": True, "dir_name": str(tmp_path), "save_all": True})
+        yaml.dump(
+            {
+                "dir_name": str(tmp_path),
+                "save_all": True,
+                "checker": {
+                    "field_checks": [
+                        {"fields": ["B"], "check": f"{__name__}.check_negative"}
+                    ]
+                },
+            }
+        )
     )
 
     with monkeypatch.context() as context:
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert debugger.nan_checker is True
+        assert len(debugger.checker._resolved_field_checks) == 1
+
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=5,
+            ny=5,
+            nz=3,
+            nhalo=0,
+            backend=Backend.python(),
+        )
+        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+
+        def negate(A: FloatField, B: FloatField):
+            with computation(PARALLEL), interval(...):
+                B = -A
+
+        stencil = stencil_factory.from_dims_halo(
+            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+        )
+
+        with pytest.raises(RuntimeError, match="Check failed for field 'B'"):
+            stencil(A_, B_)
+
+    # Unset the debugger
+    assert debug_config.get_debugger(force_reload=True) is None
+
+
+def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+    config_path = tmp_path / "ndsl_debug_config.yaml"
+    config_path.write_text(
+        yaml.dump(
+            {
+                "checker": {"nan": True},
+                "dir_name": str(tmp_path),
+                "save_all": True,
+            }
+        )
+    )
+
+    with monkeypatch.context() as context:
+        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        debugger = get_debugger(force_reload=True)
+        assert debugger is not None
+        assert debugger.checker.nan is True
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -234,7 +294,7 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
             stencil(A_, B_)
 
         # The offending data should have been dumped next to the savepoints
-        savepoints_dir = "tmp_path" / "debug" / "savepoints" / "R0"
+        savepoints_dir = tmp_path / "debug" / "savepoints" / "R0"
         assert any(
             p.name.endswith("-Out.nc4") and "_Inf_" in p.name
             for p in savepoints_dir.glob("*_Inf_*-Out.nc4")

@@ -17,6 +17,13 @@ save_from_timestep: 3
 save_all: False
 dir_name: ./my/local/path
 compute_domain_only: False
+execute_only_on_rank: -1
+checker:
+    nan: False
+    inf: True
+    field_checks:
+    - fields: [delp]
+        check: my_module.check_delp
 ```
 
 Functions:

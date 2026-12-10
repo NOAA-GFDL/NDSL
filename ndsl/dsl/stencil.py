@@ -506,7 +506,7 @@ class FrozenStencil(SDFGConvertible):
         if debugger:
             all_args = args_as_kwargs | kwargs
             debugger.save_as_dataset(all_args, self._func_qualname, is_in=False)
-            debugger.check_nan(original_args_as_kwargs, self._func_qualname)
+            debugger.run_checks(original_args_as_kwargs, self._func_qualname)
 
         # Ranks comparison tool
         if self.comm is not None:
