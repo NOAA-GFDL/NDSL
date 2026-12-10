@@ -87,7 +87,7 @@ Repository = "https://github.com/NOAA-GFDL/NDSL"
 [tool.aliases]
 
 [tool.black]
-target-version = ["py312", "py313"]
+target-version = ["py312", "py313", "py314"]
 
 [tool.coverage.run]
 branch = true
@@ -160,16 +160,12 @@ module = [
 
 [tool.pytest]
 markers = [
-  # tests running on a GPU (e.g. with cupy)
-  "gpu",
-  # tests relying on the optional pyFMS dependency
-  "pyfms",
-  # tests relying on at least two MPI processes
-  "parallel",
+  "gpu: tests running on a GPU (e.g. with cupy)",
+  "pyfms: tests relying on the optional pyFMS dependency",
+  "parallel: tests relying on at least two MPI processes",
   "nproc6: MPI tests requiring exactly six processes",
   "nproc8: MPI tests requiring exactly eight processes",
-  # tests relying on the optional zarr dependency
-  "zarr"
+  "zarr: tests relying on the optional zarr dependency"
 ]
 
 [tool.setuptools]
