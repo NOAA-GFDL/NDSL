@@ -125,7 +125,7 @@ def ord4_transform(
     For other grid types, uses a fourth-order centered average.
 
     Fortran name is `c2l_ord4`.
-    
+
     Args:
         u (in): x-wind on D-grid
         v (in): y-wind on D-grid
