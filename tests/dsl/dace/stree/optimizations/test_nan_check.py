@@ -186,7 +186,9 @@ def test_abort_on_nan_is_optional() -> None:
     add_nan_checks(stree_default)
     assert "abort()" in stree_default.children[1].node.code.as_string  # type: ignore
 
-    stree_no_abort = _make_stree([_make_tasklet("t0", {"out": _full_memlet("out_float")})])
+    stree_no_abort = _make_stree(
+        [_make_tasklet("t0", {"out": _full_memlet("out_float")})]
+    )
     add_nan_checks(stree_no_abort, abort_on_nan=False)
     code = stree_no_abort.children[1].node.code.as_string  # type: ignore
     assert "abort" not in code
@@ -222,7 +224,9 @@ def test_check_reports_tasklet_inputs() -> None:
             "f": Memlet(data="flag_int", subset=Range([(0, 0, 1)])),
         },
     )
-    stree = tn.ScheduleTreeRoot(name="tester", children=[tasklet], containers=containers)
+    stree = tn.ScheduleTreeRoot(
+        name="tester", children=[tasklet], containers=containers
+    )
 
     add_nan_checks(stree)
 

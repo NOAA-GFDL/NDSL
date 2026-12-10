@@ -14,6 +14,7 @@ from ndsl import ndsl_log
 from ndsl.dsl.dace.builder.stree.common import CARTESIAN_AXIS_SYMBOLS
 
 _CARTESIAN_SYMBOL_NAMES = {axis.as_str() for axis in CARTESIAN_AXIS_SYMBOLS}
+_TASKLET_INPUT_CONTEXT = list[tuple[str, str, Range | Indices | None, tuple[int, ...]]]
 
 
 def _cartesian_symbols_in_scope(node: tn.ScheduleTreeNode) -> list[str]:
@@ -95,7 +96,7 @@ def _check_code(
     connector: str,
     subset: Range | Indices | None,
     shape: tuple[int, ...],
-    context_inputs: list[tuple[str, str, Range | Indices | None, tuple[int, ...]]] | None = None,
+    context_inputs: _TASKLET_INPUT_CONTEXT | None = None,
     cartesian_symbols: list[str] | None = None,
     abort_on_nan: bool = True,
     tasklet_label: str = "",
@@ -218,7 +219,7 @@ class NaNCheck(tn.ScheduleNodeTransformer):
 
         # The checked tasklet's own (floating point) inputs are read as well,
         # so the NaN report can show the input values that produced it.
-        context_inputs: list[tuple[str, str, Range | Indices | None, tuple[int, ...]]] = []
+        context_inputs: _TASKLET_INPUT_CONTEXT = []
         inputs: dict[str, None] = {}
         in_memlets: dict[str, Memlet] = {}
         for in_memlet in node.in_memlets.values():
@@ -276,7 +277,10 @@ class NaNCheck(tn.ScheduleNodeTransformer):
         return [node, check]
 
 
-def add_nan_checks(stree: tn.ScheduleTreeScope, abort_on_nan: bool = True) -> tn.ScheduleTreeScope:
+def add_nan_checks(
+    stree: tn.ScheduleTreeScope,
+    abort_on_nan: bool = True,
+) -> tn.ScheduleTreeScope:
     """Instrument `stree` with NaN-check tasklets (see `NaNCheck`).
 
     :param stree: The schedule tree to instrument.

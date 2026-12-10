@@ -2,7 +2,6 @@ import dataclasses
 import numbers
 import os
 import pathlib
-import sys
 from typing import Any
 
 import pandas as pd
@@ -104,26 +103,14 @@ class Debugger:
 
             self.track_parameter_count[name] += 1
 
-    def save_as_dataset(self, data_as_dict: dict, savename: str, is_in: bool) -> None:
-        """Save dictionary of data to NetCDF
-
-        Note: Unknown types in the dictionary won't be saved.
-        """
-        self.track_data(data_as_dict, savename, is_in)
-
-        if is_in:
-            self.save_from.record(savename)
-
-        if savename not in self.stencils_or_class and not self.save_all:
-            return
-
-        call_count = self.calls_count.setdefault(savename, 0)
-        if not is_in:
-            self.calls_count[savename] += 1
-
-        if not self.save_from.can_run():
-            return
-
+    def _save_on_disk(
+        self,
+        data_as_dict: dict,
+        savename: str,
+        call_count: int,
+        is_in: bool,
+    ) -> None:
+        """Save data on disk as NetCDF"""
         data_arrays = {}
         for name, data in data_as_dict.items():
             if data is None:
@@ -145,6 +132,29 @@ class Debugger:
             xr.Dataset(data_arrays).to_netcdf(path)
         except ValueError as e:
             ndsl_log.error(f"[DebugInfo] Failure to save {savename}: {e}")
+
+    def save_as_dataset(self, data_as_dict: dict, savename: str, is_in: bool) -> None:
+        """Save dictionary of data to NetCDF
+
+        Note: Unknown types in the dictionary won't be saved.
+        """
+        self.track_data(data_as_dict, savename, is_in)
+
+        if is_in:
+            self.save_from.record(savename)
+
+        if savename not in self.stencils_or_class and not self.save_all:
+            return
+
+        call_count = self.calls_count.setdefault(savename, 0)
+        if not is_in:
+            self.calls_count[savename] += 1
+
+        if not self.save_from.can_run():
+            return
+
+        self._save_on_disk(data_as_dict, savename, call_count, is_in)
+
         self.step += 1
 
     def check_nan(self, data_as_dict: dict, savename: str) -> None:
@@ -156,8 +166,6 @@ class Debugger:
         if not self.nan_checker:
             return
 
-        call_index = self.calls_count.get(savename, 0)
-        nan_found = False
         for name, data in data_as_dict.items():
             if isinstance(data, Quantity):
                 arr = data.field if self.compute_domain_only else data[:]
@@ -166,11 +174,7 @@ class Debugger:
             else:
                 continue
             if arr.dtype.kind == "f" and bool((arr != arr).any()):
-                ndsl_log.error(
-                    f"[Debugger] NaN detected in field '{name}' of stencil "
-                    f"'{savename}' at call index {call_index}"
+                self._save_on_disk(data_as_dict, f"NaN_{savename}", 0, False)
+                raise RuntimeError(
+                    f"[Debugger] NaN detected in field '{name}' in '{savename}'\n" ""
                 )
-                nan_found = True
-
-        if nan_found:
-            sys.exit(-1)

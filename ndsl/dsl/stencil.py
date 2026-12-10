@@ -451,6 +451,10 @@ class FrozenStencil(SDFGConvertible):
         ):
             self._validate_quantity_sizes(*args, **kwargs)
 
+        # Original arguments (quantities et. al.) kept in there original
+        # format before they converted to storage. No copy.
+        original_args_as_kwargs = dict(zip(self._argument_names, args)) | kwargs
+
         # Marshal arguments
         args_list = list(args)
         _convert_quantities_to_storage(args_list, kwargs)
@@ -502,7 +506,7 @@ class FrozenStencil(SDFGConvertible):
         if debugger:
             all_args = args_as_kwargs | kwargs
             debugger.save_as_dataset(all_args, self._func_qualname, is_in=False)
-            debugger.check_nan(all_args, self._func_qualname)
+            debugger.check_nan(original_args_as_kwargs, self._func_qualname)
 
         # Ranks comparison tool
         if self.comm is not None:
