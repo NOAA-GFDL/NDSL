@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 import yaml
 
 from ndsl import NDSLRuntime
@@ -193,6 +194,53 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
         assert debugger
         assert debugger.step == 4
         assert (A_.field[:] == B_.field[:]).all()
+
+    # Unset the debugger
+    assert debug_config.get_debugger(force_reload=True) is None
+
+
+def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+    config_path = tmp_path / "ndsl_debug_config.yaml"
+    config_path.write_text(
+        yaml.dump({"nan_checker": True, "dir_name": str(tmp_path), "save_all": True})
+    )
+
+    with monkeypatch.context() as context:
+        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        debugger = get_debugger(force_reload=True)
+        assert debugger is not None
+        assert debugger.nan_checker is True
+
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=5,
+            ny=5,
+            nz=3,
+            nhalo=0,
+            backend=Backend.python(),
+        )
+
+        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+
+        def divide_by_zero(A: FloatField, B: FloatField):
+            with computation(PARALLEL), interval(...):
+                B = A / 0.0
+
+        stencil = stencil_factory.from_dims_halo(
+            divide_by_zero, compute_dims=[I_DIM, J_DIM, K_DIM]
+        )
+
+        with pytest.raises(RuntimeError, match="Inf detected"):
+            stencil(A_, B_)
+
+        # The offending data should have been dumped next to the savepoints
+        savepoints_dir = "tmp_path" / "debug" / "savepoints" / "R0"
+        assert any(
+            p.name.endswith("-Out.nc4") and "_Inf_" in p.name
+            for p in savepoints_dir.glob("*_Inf_*-Out.nc4")
+        ), "Debugger should dump data when Inf is detected"
+
+        print(tmp_path)
 
     # Unset the debugger
     assert debug_config.get_debugger(force_reload=True) is None

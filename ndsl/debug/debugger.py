@@ -158,9 +158,9 @@ class Debugger:
         self.step += 1
 
     def check_nan(self, data_as_dict: dict, savename: str) -> None:
-        """Check all fields of a stencil call for NaN values.
+        """Check all fields of a stencil call for NaN and Inf values.
 
-        If any NaN is found, log the call index and name of the stencil.
+        If any are found, save the data on disk and raise.
         Controlled by the ``nan_checker`` option.
         """
         if not self.nan_checker:
@@ -173,8 +173,15 @@ class Debugger:
                 arr = data
             else:
                 continue
-            if arr.dtype.kind == "f" and bool((arr != arr).any()):
+            if arr.dtype.kind != "f":
+                continue
+            if bool((arr != arr).any()):
                 self._save_on_disk(data_as_dict, f"NaN_{savename}", 0, False)
                 raise RuntimeError(
-                    f"[Debugger] NaN detected in field '{name}' in '{savename}'\n" ""
+                    f"[Debugger] NaN detected in field '{name}' in '{savename}'\n"
+                )
+            if bool(((arr == float("inf")) | (arr == float("-inf"))).any()):
+                self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False)
+                raise RuntimeError(
+                    f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
                 )
