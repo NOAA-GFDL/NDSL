@@ -79,17 +79,37 @@ class CheckerConfig:
 
 
 @dataclasses.dataclass
+class SaveConfig:
+    """Sub-configuration for the data-saving behaviour of the debugger.
+
+    Example YAML::
+
+        save:
+          stencils_or_class: [StencilA]
+          track_parameter_by_name: [alpha]
+          save_all: False
+          save_from: {ndslruntime_name: StencilA, start_from_call: 2}
+    """
+
+    stencils_or_class: list[str] = dataclasses.field(default_factory=list)
+    track_parameter_by_name: list[str] = dataclasses.field(default_factory=list)
+    save_all: bool = False
+    save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
+    compute_domain_only: bool = False
+    dir_name: str = "./"
+
+    def __post_init__(self) -> None:
+        if isinstance(self.save_from, dict):
+            self.save_from = DebuggerStartFrom(**self.save_from)
+
+
+@dataclasses.dataclass
 class Debugger:
     """Debugger relying on `ndsl.debug.config` for setup capable
     of doing automatic data save on external configuration."""
 
     # Configuration
-    stencils_or_class: list[str] = dataclasses.field(default_factory=list)
-    track_parameter_by_name: list[str] = dataclasses.field(default_factory=list)
-    compute_domain_only: bool = False
-    dir_name: str = "./"
-    save_all: bool = False
-    save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
+    save: SaveConfig = dataclasses.field(default_factory=SaveConfig)
     checker: CheckerConfig = dataclasses.field(default_factory=CheckerConfig)
     execute_only_on_rank: int = -1
 
@@ -100,14 +120,14 @@ class Debugger:
     track_parameter_count: dict[str, int] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if isinstance(self.save_from, dict):
-            self.save_from = DebuggerStartFrom(**self.save_from)
+        if isinstance(self.save, dict):
+            self.save = SaveConfig(**self.save)
         if isinstance(self.checker, dict):
             self.checker = CheckerConfig(**self.checker)
 
     def _to_xarray(self, data: Any, name: str | None) -> xr.DataArray:
         if isinstance(data, Quantity):
-            if self.compute_domain_only:
+            if self.save.compute_domain_only:
                 mem = data.field
                 shp = data.field.shape
             else:
@@ -132,14 +152,14 @@ class Debugger:
             return
 
         for name, data in data_as_dict.items():
-            if name not in self.track_parameter_by_name:
+            if name not in self.save.track_parameter_by_name:
                 continue
 
             if name not in self.track_parameter_count:
                 self.track_parameter_count[name] = 0
             count = self.track_parameter_count[name]
 
-            path = pathlib.Path(f"{self.dir_name}/debug/tracks/{name}/R{self.rank}/")
+            path = pathlib.Path(f"{self.save.dir_name}/debug/tracks/{name}/R{self.rank}/")
             os.makedirs(path, exist_ok=True)
             path = pathlib.Path(
                 f"{path}/{count}_{name}_{source_as_name}-{'In' if is_in else 'Out'}.nc4"
@@ -173,7 +193,7 @@ class Debugger:
             else:
                 data_arrays[name] = self._to_xarray(data, name)
 
-        path = pathlib.Path(f"{self.dir_name}/debug/savepoints/R{self.rank}/")
+        path = pathlib.Path(f"{self.save.dir_name}/debug/savepoints/R{self.rank}/")
         os.makedirs(path, exist_ok=True)
         path = pathlib.Path(
             f"{path}/S{self.step:06d}_{savename}-Call{call_count}-{'In' if is_in else 'Out'}.nc4"
@@ -197,16 +217,16 @@ class Debugger:
         self.track_data(data_as_dict, savename, is_in)
 
         if is_in:
-            self.save_from.record(savename)
+            self.save.save_from.record(savename)
 
-        if savename not in self.stencils_or_class and not self.save_all:
+        if savename not in self.save.stencils_or_class and not self.save.save_all:
             return
 
         call_count = self.calls_count.setdefault(savename, 0)
         if not is_in:
             self.calls_count[savename] += 1
 
-        if not self.save_from.can_run():
+        if not self.save.save_from.can_run():
             return
 
         self._save_on_disk(data_as_dict, savename, call_count, is_in)
@@ -224,7 +244,7 @@ class Debugger:
 
         for name, data in data_as_dict.items():
             if isinstance(data, Quantity):
-                arr = data.field if self.compute_domain_only else data[:]
+                arr = data.field if self.save.compute_domain_only else data[:]
             elif hasattr(data, "shape") and hasattr(data, "dtype"):
                 arr = data
             else:

@@ -6,24 +6,24 @@ When loading, the configuration will be searched in the global environment varia
 
 Configuration is a yaml file of the shape
 ```yaml
-stencils_or_class:
-    - stencil_name
-    - ClassName.orchestrated_method
-    - ClassName.__call__
-track_parameter_by_name:
-    - name_of_variable
-timestep_name: TopClassName
-save_from_timestep: 3
-save_all: False
-dir_name: ./my/local/path
-compute_domain_only: False
 execute_only_on_rank: -1
+save:
+    dir_name: ./my/local/path
+    compute_domain_only: False
+    stencils_or_class:
+        - stencil_name
+        - ClassName.orchestrated_method
+        - ClassName.__call__
+    track_parameter_by_name:
+        - name_of_variable
+    save_all: False
+    save_from: {ndslruntime_name: StencilA, start_from_call: 2}
 checker:
     nan: False
     inf: True
     field_checks:
-    - fields: [delp]
-        check: my_module.check_delp
+        - fields: [delp]
+          check: my_module.check_delp
 ```
 
 Functions:

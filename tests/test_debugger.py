@@ -10,7 +10,7 @@ from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
-from ndsl.debug.debugger import Debugger, DebuggerStartFrom
+from ndsl.debug.debugger import Debugger, DebuggerStartFrom, SaveConfig
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.typing import FloatField
 
@@ -20,12 +20,14 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
     config_path.write_text(
         yaml.dump(
             {
-                "stencils_or_class": ["StencilA"],
-                "track_parameter_by_name": ["alpha"],
-                "compute_domain_only": True,
-                "dir_name": str(tmp_path),
-                "save_all": False,
-                "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
+                "save": {
+                    "dir_name": str(tmp_path),
+                    "compute_domain_only": True,
+                    "stencils_or_class": ["StencilA"],
+                    "track_parameter_by_name": ["alpha"],
+                    "save_all": False,
+                    "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
+                },
             }
         )
     )
@@ -36,13 +38,13 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
 
         assert isinstance(debugger, Debugger)
         assert debugger.rank == 0
-        assert debugger.stencils_or_class == ["StencilA"]
-        assert debugger.track_parameter_by_name == ["alpha"]
-        assert debugger.compute_domain_only is True
-        assert debugger.dir_name == str(tmp_path)
-        assert debugger.save_all is False
-        assert debugger.save_from.ndslruntime_name == "StencilA"
-        assert debugger.save_from.start_from_call == 2
+        assert debugger.save.stencils_or_class == ["StencilA"]
+        assert debugger.save.track_parameter_by_name == ["alpha"]
+        assert debugger.save.compute_domain_only is True
+        assert debugger.save.dir_name == str(tmp_path)
+        assert debugger.save.save_all is False
+        assert debugger.save.save_from.ndslruntime_name == "StencilA"
+        assert debugger.save.save_from.start_from_call == 2
 
     assert debug_config.get_debugger() is None
 
@@ -69,8 +71,7 @@ def test_debugger_start_from_threshold() -> None:
 
 def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
     debugger = Debugger(
-        track_parameter_by_name=["x"],
-        dir_name=str(tmp_path),
+        save={"track_parameter_by_name": ["x"], "dir_name": str(tmp_path)},
         rank=1,
     )
 
@@ -83,10 +84,12 @@ def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
 
 def test_debugger_save_from_waits_until_threshold(tmp_path: Path) -> None:
     debugger = Debugger(
-        stencils_or_class=["StencilA"],
-        save_all=False,
-        dir_name=str(tmp_path),
-        save_from=DebuggerStartFrom(ndslruntime_name="StencilA", start_from_call=1),
+        save=SaveConfig(
+            stencils_or_class=["StencilA"],
+            save_all=False,
+            save_from=DebuggerStartFrom(ndslruntime_name="StencilA", start_from_call=1),
+            dir_name=str(tmp_path),
+        ),
         rank=0,
     )
 
@@ -112,10 +115,12 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
     config_path.write_text(
         yaml.dump(
             {
-                "stencils_or_class": ["DebugCode", "OtherStencil"],
-                "track_parameter_by_name": ["A", "B"],
-                "dir_name": str(tmp_path),
-                "save_all": True,
+                "save": {
+                    "dir_name": str(tmp_path),
+                    "stencils_or_class": ["DebugCode", "OtherStencil"],
+                    "track_parameter_by_name": ["A", "B"],
+                    "save_all": True,
+                },
             }
         )
     )
@@ -211,8 +216,7 @@ def test_field_checks_apply_custom_condition_on_named_field(
     config_path.write_text(
         yaml.dump(
             {
-                "dir_name": str(tmp_path),
-                "save_all": True,
+                "save": {"dir_name": str(tmp_path), "save_all": True},
                 "checker": {
                     "field_checks": [
                         {"fields": ["B"], "check": f"{__name__}.check_negative"}
@@ -259,8 +263,7 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
         yaml.dump(
             {
                 "checker": {"nan": True},
-                "dir_name": str(tmp_path),
-                "save_all": True,
+                "save": {"dir_name": str(tmp_path), "save_all": True},
             }
         )
     )
