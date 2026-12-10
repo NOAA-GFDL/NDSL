@@ -47,6 +47,7 @@ class Debugger:
     save_all: bool = False
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
     nan_checker: bool = False
+    inf_checker: bool = True
 
     # Runtime data
     rank: int = -1
@@ -180,8 +181,9 @@ class Debugger:
                 raise RuntimeError(
                     f"[Debugger] NaN detected in field '{name}' in '{savename}'\n"
                 )
-            if bool(((arr == float("inf")) | (arr == float("-inf"))).any()):
-                self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False)
-                raise RuntimeError(
-                    f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
-                )
+            if self.inf_checker:  # noqa: SIM102
+                if bool(((arr == float("inf")) | (arr == float("-inf"))).any()):
+                    self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False)
+                    raise RuntimeError(
+                        f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
+                    )
