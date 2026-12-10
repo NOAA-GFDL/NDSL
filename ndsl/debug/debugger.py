@@ -48,6 +48,7 @@ class Debugger:
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
     nan_checker: bool = False
     inf_checker: bool = True
+    check_only_on_rank: int = -1
 
     # Runtime data
     rank: int = -1
@@ -164,7 +165,9 @@ class Debugger:
         If any are found, save the data on disk and raise.
         Controlled by the ``nan_checker`` option.
         """
-        if not self.nan_checker:
+        if not self.nan_checker and (
+            self.check_only_on_rank >= 0 and self.rank != self.check_only_on_rank
+        ):
             return
 
         for name, data in data_as_dict.items():
