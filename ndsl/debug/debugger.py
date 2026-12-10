@@ -162,7 +162,7 @@ class Debugger:
             path = pathlib.Path(f"{self.save.dir_name}/debug/tracks/{name}/R{self.rank}/")
             os.makedirs(path, exist_ok=True)
             path = pathlib.Path(
-                f"{path}/{count}_{name}_{source_as_name}-{'In' if is_in else 'Out'}.nc4"
+                f"{path}/{count:06d}_{name}_{source_as_name}-{'In' if is_in else 'Out'}.nc4"
             )
             try:
                 self._to_xarray(data, name).to_netcdf(path)
