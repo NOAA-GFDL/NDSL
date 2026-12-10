@@ -95,7 +95,6 @@ class SaveConfig:
     track_parameter_by_name: list[str] = dataclasses.field(default_factory=list)
     save_all: bool = False
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
-    compute_domain_only: bool = False
     dir_name: str = "./"
 
     def __post_init__(self) -> None:
@@ -109,6 +108,7 @@ class Debugger:
     of doing automatic data save on external configuration."""
 
     # Configuration
+    compute_domain_only: bool = False
     save: SaveConfig = dataclasses.field(default_factory=SaveConfig)
     checker: CheckerConfig = dataclasses.field(default_factory=CheckerConfig)
     execute_only_on_rank: int = -1
@@ -127,7 +127,7 @@ class Debugger:
 
     def _to_xarray(self, data: Any, name: str | None) -> xr.DataArray:
         if isinstance(data, Quantity):
-            if self.save.compute_domain_only:
+            if self.compute_domain_only:
                 mem = data.field
                 shp = data.field.shape
             else:
@@ -244,7 +244,7 @@ class Debugger:
 
         for name, data in data_as_dict.items():
             if isinstance(data, Quantity):
-                arr = data.field if self.save.compute_domain_only else data[:]
+                arr = data.field if self.compute_domain_only else data[:]
             elif hasattr(data, "shape") and hasattr(data, "dtype"):
                 arr = data
             else:

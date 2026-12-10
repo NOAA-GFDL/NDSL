@@ -20,9 +20,9 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
     config_path.write_text(
         yaml.dump(
             {
+                "compute_domain_only": True,
                 "save": {
                     "dir_name": str(tmp_path),
-                    "compute_domain_only": True,
                     "stencils_or_class": ["StencilA"],
                     "track_parameter_by_name": ["alpha"],
                     "save_all": False,
@@ -40,7 +40,7 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
         assert debugger.rank == 0
         assert debugger.save.stencils_or_class == ["StencilA"]
         assert debugger.save.track_parameter_by_name == ["alpha"]
-        assert debugger.save.compute_domain_only is True
+        assert debugger.compute_domain_only is True
         assert debugger.save.dir_name == str(tmp_path)
         assert debugger.save.save_all is False
         assert debugger.save.save_from.ndslruntime_name == "StencilA"
@@ -77,7 +77,7 @@ def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
 
     debugger.track_data({"x": np.arange(3), "y": np.arange(2)}, "MyStencil", is_in=True)
 
-    track_file = tmp_path / "debug" / "tracks" / "x" / "R1" / "0_x_MyStencil-In.nc4"
+    track_file = tmp_path / "debug" / "tracks" / "x" / "R1" / "000000_x_MyStencil-In.nc4"
     assert track_file.exists()
     assert debugger.track_parameter_count["x"] == 1
 
@@ -181,7 +181,7 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
             / "tracks"
             / "A"
             / "R0"
-            / f"0_A_{qualname_of_locals}.DebugCode-In.nc4"
+            / f"000000_A_{qualname_of_locals}.DebugCode-In.nc4"
         )
         track_file_b = (
             tmp_path
@@ -189,7 +189,7 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
             / "tracks"
             / "B"
             / "R0"
-            / f"0_B_{qualname_of_locals}.DebugCode-In.nc4"
+            / f"000000_B_{qualname_of_locals}.DebugCode-In.nc4"
         )
 
         assert input_file.exists(), "NDSLRuntime should save input data"
