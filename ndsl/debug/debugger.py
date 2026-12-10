@@ -176,6 +176,11 @@ class Debugger:
                 continue
             if arr.dtype.kind != "f":
                 continue
+            if name == "delp" and (arr < 0.0).any():
+                self._save_on_disk(data_as_dict, f"NegDelp_{savename}", 0, False)
+                raise RuntimeError(
+                    f"[Debugger] Negative '{name}' in '{savename}. Please panic.'\n"
+                )
             if bool((arr != arr).any()):
                 self._save_on_disk(data_as_dict, f"NaN_{savename}", 0, False)
                 raise RuntimeError(
