@@ -6,10 +6,10 @@ When loading, the configuration will be searched in the global environment varia
 
 Configuration is a yaml file of the shape
 ```yaml
+compute_domain_only: False
 execute_only_on_rank: -1
 save:
     dir_name: ./my/local/path
-    compute_domain_only: False
     stencils_or_class:
         - stencil_name
         - ClassName.orchestrated_method

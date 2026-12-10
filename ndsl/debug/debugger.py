@@ -151,7 +151,7 @@ class Debugger:
         if not self._can_run_on_rank():
             return
 
-        for name, data in data_as_dict.items():
+        for name in data_as_dict:
             if name not in self.save.track_parameter_by_name:
                 continue
 
@@ -159,17 +159,7 @@ class Debugger:
                 self.track_parameter_count[name] = 0
             count = self.track_parameter_count[name]
 
-            path = pathlib.Path(f"{self.save.dir_name}/debug/tracks/{name}/R{self.rank}/")
-            os.makedirs(path, exist_ok=True)
-            path = pathlib.Path(
-                f"{path}/{count:06d}_{name}_{source_as_name}-{'In' if is_in else 'Out'}.nc4"
-            )
-            try:
-                self._to_xarray(data, name).to_netcdf(path)
-            except ValueError as e:
-                from ndsl import ndsl_log
-
-                ndsl_log.error(f"[Debugger] Failure to save {data}: {e}")
+            self._save_on_disk(data_as_dict, source_as_name, count, is_in, "T", count)
 
             self.track_parameter_count[name] += 1
 
@@ -179,6 +169,8 @@ class Debugger:
         savename: str,
         call_count: int,
         is_in: bool,
+        prefix: str,
+        step: int,
     ) -> None:
         """Save data on disk as NetCDF"""
         data_arrays = {}
@@ -196,7 +188,7 @@ class Debugger:
         path = pathlib.Path(f"{self.save.dir_name}/debug/savepoints/R{self.rank}/")
         os.makedirs(path, exist_ok=True)
         path = pathlib.Path(
-            f"{path}/S{self.step:06d}_{savename}-Call{call_count}-{'In' if is_in else 'Out'}.nc4"
+            f"{path}/{prefix}{step:06d}_{savename}-Call{call_count}-{'In' if is_in else 'Out'}.nc4"
         )
         try:
             xr.Dataset(data_arrays).to_netcdf(path)
@@ -229,7 +221,7 @@ class Debugger:
         if not self.save.save_from.can_run():
             return
 
-        self._save_on_disk(data_as_dict, savename, call_count, is_in)
+        self._save_on_disk(data_as_dict, savename, call_count, is_in, "S", self.step)
 
         self.step += 1
 
@@ -252,14 +244,14 @@ class Debugger:
             if arr.dtype.kind != "f":
                 continue
             if self.checker.nan and bool((arr != arr).any()):
-                self._save_on_disk(data_as_dict, f"NaN_{savename}", 0, False)
+                self._save_on_disk(data_as_dict, f"NaN_{savename}", 0, False, "C", self.step)
                 raise RuntimeError(
                     f"[Debugger] NaN detected in field '{name}' in '{savename}'\n"
                 )
             if self.checker.inf and bool(
                 ((arr == float("inf")) | (arr == float("-inf"))).any()
             ):
-                self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False)
+                self._save_on_disk(data_as_dict, f"Inf_{savename}", 0, False, "C", self.step)
                 raise RuntimeError(
                     f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
                 )
@@ -284,7 +276,7 @@ class Debugger:
                 if name not in fields or data is None:
                     continue
                 if check(data):
-                    self._save_on_disk(data_as_dict, f"Check_{savename}", 0, False)
+                    self._save_on_disk(data_as_dict, f"Check_{savename}", 0, False, "F", self.step)
                     raise RuntimeError(
                         f"[Debugger] Check failed for field '{name}' in '{savename}'\n"
                     )

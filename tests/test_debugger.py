@@ -77,7 +77,13 @@ def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
 
     debugger.track_data({"x": np.arange(3), "y": np.arange(2)}, "MyStencil", is_in=True)
 
-    track_file = tmp_path / "debug" / "tracks" / "x" / "R1" / "000000_x_MyStencil-In.nc4"
+    track_file = (
+        tmp_path
+        / "debug"
+        / "savepoints"
+        / "R1"
+        / "T000000_MyStencil-Call0-In.nc4"
+    )
     assert track_file.exists()
     assert debugger.track_parameter_count["x"] == 1
 
@@ -175,27 +181,25 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
             / "R0"
             / f"S000003_{qualname_of_locals}.DebugCode-Call0-Out.nc4"
         )
-        track_file_a = (
+        track_file_in = (
             tmp_path
             / "debug"
-            / "tracks"
-            / "A"
+            / "savepoints"
             / "R0"
-            / f"000000_A_{qualname_of_locals}.DebugCode-In.nc4"
+            / f"T000000_{qualname_of_locals}.DebugCode-Call0-In.nc4"
         )
-        track_file_b = (
+        track_file_out = (
             tmp_path
             / "debug"
-            / "tracks"
-            / "B"
+            / "savepoints"
             / "R0"
-            / f"000000_B_{qualname_of_locals}.DebugCode-In.nc4"
+            / f"T000003_{qualname_of_locals}.DebugCode-Call3-Out.nc4"
         )
 
         assert input_file.exists(), "NDSLRuntime should save input data"
         assert output_file.exists(), "NDSLRuntime should save output data"
-        assert track_file_a.exists(), "Debugger should track A input data"
-        assert track_file_b.exists(), "Debugger should track B input data"
+        assert track_file_in.exists(), "Debugger should track the stencil input data"
+        assert track_file_out.exists(), "Debugger should track the stencil output data"
         assert debugger
         assert debugger.step == 4
         assert (A_.field[:] == B_.field[:]).all()
@@ -296,14 +300,13 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
         with pytest.raises(RuntimeError, match="Inf detected"):
             stencil(A_, B_)
 
-        # The offending data should have been dumped next to the savepoints
+        # The offending data should have been dumped next to the savepoints,
+        # with the "C" (check) prefix used for checker dumps.
         savepoints_dir = tmp_path / "debug" / "savepoints" / "R0"
         assert any(
-            p.name.endswith("-Out.nc4") and "_Inf_" in p.name
-            for p in savepoints_dir.glob("*_Inf_*-Out.nc4")
-        ), "Debugger should dump data when Inf is detected"
-
-        print(tmp_path)
+            p.name.startswith("C") and "_Inf_" in p.name and p.name.endswith("-Out.nc4")
+            for p in savepoints_dir.glob("C*_Inf_*-Out.nc4")
+        ), "Debugger should dump data with a C-prefixed file when Inf is detected"
 
     # Unset the debugger
     assert debug_config.get_debugger(force_reload=True) is None
