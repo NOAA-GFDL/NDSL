@@ -48,7 +48,7 @@ class Debugger:
     save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
     nan_checker: bool = False
     inf_checker: bool = True
-    check_only_on_rank: int = -1
+    execute_only_on_rank: int = -1
 
     # Runtime data
     rank: int = -1
@@ -83,6 +83,9 @@ class Debugger:
         return xr.DataArray(mem, dims=[f"dim_{i}_{s}" for i, s in enumerate(shp)])
 
     def track_data(self, data_as_dict: dict, source_as_name: str, is_in: bool) -> None:
+        if not self._can_run_on_rank():
+            return
+
         for name, data in data_as_dict.items():
             if name not in self.track_parameter_by_name:
                 continue
@@ -135,11 +138,17 @@ class Debugger:
         except ValueError as e:
             ndsl_log.error(f"[DebugInfo] Failure to save {savename}: {e}")
 
+    def _can_run_on_rank(self):
+        return self.execute_only_on_rank < 0 or self.execute_only_on_rank == self.rank
+
     def save_as_dataset(self, data_as_dict: dict, savename: str, is_in: bool) -> None:
         """Save dictionary of data to NetCDF
 
         Note: Unknown types in the dictionary won't be saved.
         """
+        if not self._can_run_on_rank():
+            return
+
         self.track_data(data_as_dict, savename, is_in)
 
         if is_in:
@@ -165,9 +174,10 @@ class Debugger:
         If any are found, save the data on disk and raise.
         Controlled by the ``nan_checker`` option.
         """
-        if not self.nan_checker and (
-            self.check_only_on_rank >= 0 and self.rank != self.check_only_on_rank
-        ):
+        if not self._can_run_on_rank():
+            return
+
+        if not self.nan_checker:
             return
 
         for name, data in data_as_dict.items():
