@@ -6,8 +6,10 @@ When loading, the configuration will be searched in the global environment varia
 
 Configuration is a yaml file of the shape
 ```yaml
-compute_domain_only: False
-execute_only_on_rank: -1
+control:
+    compute_domain_only: False
+    execute_only_on_rank: -1
+    save_from: {ndslruntime_name: StencilA, start_from_call: 2}
 save:
     dir_name: ./my/local/path
     stencils_or_class:
@@ -17,8 +19,7 @@ save:
     track_parameter_by_name:
         - name_of_variable
     save_all: False
-    save_from: {ndslruntime_name: StencilA, start_from_call: 2}
-checker:
+check:
     nan: False
     inf: True
     field_checks:

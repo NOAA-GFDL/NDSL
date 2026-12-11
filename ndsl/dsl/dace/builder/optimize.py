@@ -444,7 +444,7 @@ def optimize_full_program_sdfg(
     debugger = get_debugger()
     if debugger:
         with DaCeProgress("Tooling the SDFG for debug"):
-            if debugger.checker.nan:
+            if debugger.check.nan:
                 with DaCeProgress("Schedule Tree: generate from SDFG"):
                     # Break all loops into uni-dimensional loops to simplify optimizations
                     stree = parsed_sdfg.as_schedule_tree()

@@ -20,13 +20,15 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
     config_path.write_text(
         yaml.dump(
             {
-                "compute_domain_only": True,
+                "control": {
+                    "compute_domain_only": True,
+                    "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
+                },
                 "save": {
                     "dir_name": str(tmp_path),
                     "stencils_or_class": ["StencilA"],
                     "track_parameter_by_name": ["alpha"],
                     "save_all": False,
-                    "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
                 },
             }
         )
@@ -40,11 +42,11 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
         assert debugger.rank == 0
         assert debugger.save.stencils_or_class == ["StencilA"]
         assert debugger.save.track_parameter_by_name == ["alpha"]
-        assert debugger.compute_domain_only is True
+        assert debugger.control.compute_domain_only is True
         assert debugger.save.dir_name == str(tmp_path)
         assert debugger.save.save_all is False
-        assert debugger.save.save_from.ndslruntime_name == "StencilA"
-        assert debugger.save.save_from.start_from_call == 2
+        assert debugger.control.save_from.ndslruntime_name == "StencilA"
+        assert debugger.control.save_from.start_from_call == 2
 
     assert debug_config.get_debugger() is None
 
@@ -78,11 +80,7 @@ def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
     debugger.track_data({"x": np.arange(3), "y": np.arange(2)}, "MyStencil", is_in=True)
 
     track_file = (
-        tmp_path
-        / "debug"
-        / "savepoints"
-        / "R1"
-        / "T000000_MyStencil-Call0-In.nc4"
+        tmp_path / "debug" / "savepoints" / "R1" / "T000000_MyStencil-Call0-In.nc4"
     )
     assert track_file.exists()
     assert debugger.track_parameter_count["x"] == 1
@@ -90,10 +88,14 @@ def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
 
 def test_debugger_save_from_waits_until_threshold(tmp_path: Path) -> None:
     debugger = Debugger(
+        control={
+            "save_from": DebuggerStartFrom(
+                ndslruntime_name="StencilA", start_from_call=1
+            )
+        },
         save=SaveConfig(
             stencils_or_class=["StencilA"],
             save_all=False,
-            save_from=DebuggerStartFrom(ndslruntime_name="StencilA", start_from_call=1),
             dir_name=str(tmp_path),
         ),
         rank=0,
@@ -221,7 +223,7 @@ def test_field_checks_apply_custom_condition_on_named_field(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "checker": {
+                "check": {
                     "field_checks": [
                         {"fields": ["B"], "check": f"{__name__}.check_negative"}
                     ]
@@ -234,7 +236,7 @@ def test_field_checks_apply_custom_condition_on_named_field(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.checker._resolved_field_checks) == 1
+        assert len(debugger.check._resolved_field_checks) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -266,7 +268,7 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
     config_path.write_text(
         yaml.dump(
             {
-                "checker": {"nan": True},
+                "check": {"nan": True},
                 "save": {"dir_name": str(tmp_path), "save_all": True},
             }
         )
@@ -276,7 +278,7 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert debugger.checker.nan is True
+        assert debugger.check.nan is True
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
