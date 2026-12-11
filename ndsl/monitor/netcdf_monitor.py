@@ -1,6 +1,6 @@
 import os
+import warnings
 from pathlib import Path
-from warnings import warn
 
 import numpy as np
 import xarray as xr
@@ -129,8 +129,9 @@ class NetCDFMonitor:
         self._expected_vars: set[str] | None = None
         self._transfer_type = precision
         if self._transfer_type == np.float32 and NDSL_GLOBAL_PRECISION > 32:
-            warn(
-                f"NetCDF save: requested 32-bit float but precision of NDSL is {NDSL_GLOBAL_PRECISION}, cast will occur with possible loss of precision"
+            warnings.warn(
+                f"NetCDF save: requested 32-bit float but precision of NDSL is {NDSL_GLOBAL_PRECISION}, cast will occur with possible loss of precision",
+                stacklevel=2,
             )
 
     @property
