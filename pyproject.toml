@@ -12,12 +12,7 @@ docs = [
   "mkdocstrings[python]",
   "zensical"
 ]
-lint = [
-  "flake8-bugbear",
-  "flake8-pyproject",
-  "pre-commit",
-  "types-PyYAML"
-]
+lint = ["pre-commit"]
 test = [
   "coverage",
   "pytest<9.1.0"  # starting with 9.1.0 we get issues with test detection
