@@ -134,6 +134,13 @@ class ControlConfig:
         if isinstance(self.save_from, dict):
             self.save_from = DebuggerStartFrom(**self.save_from)
 
+    def can_run(self, rank: int) -> bool:
+        """Whether the debugger may run on the given rank: the rank restriction
+        must pass and the `save_from` threshold must have been reached."""
+        if self.execute_only_on_rank >= 0 and self.execute_only_on_rank != rank:
+            return False
+        return self.save_from.can_run()
+
 
 @dataclasses.dataclass
 class Debugger:
@@ -186,22 +193,6 @@ class Debugger:
             return xr.DataArray([0])
         return xr.DataArray(mem, dims=[f"dim_{i}_{s}" for i, s in enumerate(shp)])
 
-    def track_data(self, data_as_dict: dict, source_as_name: str, is_in: bool) -> None:
-        if not self._can_run_on_rank():
-            return
-
-        for name in data_as_dict:
-            if name not in self.save.track_parameter_by_name:
-                continue
-
-            if name not in self.track_parameter_count:
-                self.track_parameter_count[name] = 0
-            count = self.track_parameter_count[name]
-
-            self._save_on_disk(data_as_dict, source_as_name, count, is_in, "T", count)
-
-            self.track_parameter_count[name] += 1
-
     def _save_on_disk(
         self,
         data_as_dict: dict,
@@ -234,24 +225,34 @@ class Debugger:
         except ValueError as e:
             ndsl_log.error(f"[DebugInfo] Failure to save {savename}: {e}")
 
-    def _can_run_on_rank(self) -> bool:
-        return (
-            self.control.execute_only_on_rank < 0
-            or self.control.execute_only_on_rank == self.rank
-        )
+    def track_data(self, data_as_dict: dict, source_as_name: str, is_in: bool) -> None:
+        if not self.control.can_run(self.rank):
+            return
+
+        for name in data_as_dict:
+            if name not in self.save.track_parameter_by_name:
+                continue
+
+            if name not in self.track_parameter_count:
+                self.track_parameter_count[name] = 0
+            count = self.track_parameter_count[name]
+
+            self._save_on_disk(data_as_dict, source_as_name, count, is_in, "T", count)
+
+            self.track_parameter_count[name] += 1
 
     def save_as_dataset(self, data_as_dict: dict, savename: str, is_in: bool) -> None:
         """Save dictionary of data to NetCDF
 
         Note: Unknown types in the dictionary won't be saved.
         """
-        if not self._can_run_on_rank():
+        if is_in:
+            self.control.save_from.record(savename)
+
+        if not self.control.can_run(self.rank):
             return
 
         self.track_data(data_as_dict, savename, is_in)
-
-        if is_in:
-            self.control.save_from.record(savename)
 
         if savename not in self.save.stencils_or_class and not self.save.save_all:
             return
@@ -259,9 +260,6 @@ class Debugger:
         call_count = self.calls_count.setdefault(savename, 0)
         if not is_in:
             self.calls_count[savename] += 1
-
-        if not self.control.save_from.can_run():
-            return
 
         self._save_on_disk(data_as_dict, savename, call_count, is_in, "S", self.step)
 
@@ -304,7 +302,7 @@ class Debugger:
 
     def run_checks(self, data_as_dict: dict, savename: str) -> None:
         """Run all enabled checks (NaN/Inf and custom field checks)."""
-        if not self._can_run_on_rank():
+        if not self.control.can_run(self.rank):
             return
         self.check_nan(data_as_dict, savename)
         self.check_fields(data_as_dict, savename)
