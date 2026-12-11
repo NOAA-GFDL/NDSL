@@ -144,8 +144,12 @@ class ControlConfig:
 
 @dataclasses.dataclass
 class Debugger:
-    """Debugger relying on `ndsl.debug.config` for setup capable
-    of doing automatic data save on external configuration."""
+    """Debugger relying on `ndsl.debug.config` for setup capable of:
+    - Automatic data save (`st:X` backends only)
+    - Track field by name
+    - Check for NaN, INF or custom field check (`st:X` backend only except NaN check)
+    - Restrict application to rank, compute domain only, delay
+    """
 
     # Configuration
     control: ControlConfig = dataclasses.field(default_factory=ControlConfig)
