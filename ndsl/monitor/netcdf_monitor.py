@@ -130,7 +130,9 @@ class NetCDFMonitor:
         self._transfer_type = precision
         if self._transfer_type == np.float32 and NDSL_GLOBAL_PRECISION > 32:
             warn(
-                f"NetCDF save: requested 32-bit float but precision of NDSL is {NDSL_GLOBAL_PRECISION}, cast will occur with possible loss of precision"
+                f"NetCDF save: requested 32-bit float but precision of NDSL is {NDSL_GLOBAL_PRECISION}, "
+                "cast will occur with possible loss of precision",
+                stacklevel=2,
             )
 
     @property
