@@ -263,6 +263,158 @@ def test_field_checks_apply_custom_condition_on_named_field(
     assert debug_config.get_debugger(force_reload=True) is None
 
 
+def check_sum_negative_two_fields(a, b) -> bool:
+    """Two-argument check: True when the sum of both fields is negative anywhere."""
+    return ((a[:] + b[:]) < 0).any()
+
+
+def test_field_checks_multiple_fields_run_independently(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A one-argument check listed on several fields runs on each of them (OR)."""
+    config_path = tmp_path / "ndsl_debug_config.yaml"
+    config_path.write_text(
+        yaml.dump(
+            {
+                "save": {"dir_name": str(tmp_path), "save_all": True},
+                "check": {
+                    "field_checks": [
+                        {
+                            "fields": ["A", "B"],
+                            "check": f"{__name__}.check_negative",
+                        }
+                    ]
+                },
+            }
+        )
+    )
+
+    with monkeypatch.context() as context:
+        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        debugger = get_debugger(force_reload=True)
+        assert debugger is not None
+        assert len(debugger.check._resolved_field_checks) == 1
+
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=5,
+            ny=5,
+            nz=3,
+            nhalo=0,
+            backend=Backend.python(),
+        )
+        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+
+        def negate(A: FloatField, B: FloatField):
+            with computation(PARALLEL), interval(...):
+                B = -A
+
+        stencil = stencil_factory.from_dims_halo(
+            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+        )
+
+        # A stays positive but B becomes negative: the check must fire on B.
+        with pytest.raises(RuntimeError, match="Check failed for field 'B'"):
+            stencil(A_, B_)
+
+    assert debug_config.get_debugger(force_reload=True) is None
+
+
+def test_field_checks_two_field_combination_runs_on_strict_pair(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A two-argument check listed on two fields runs once on the pair (AND)."""
+    config_path = tmp_path / "ndsl_debug_config.yaml"
+    config_path.write_text(
+        yaml.dump(
+            {
+                "save": {"dir_name": str(tmp_path), "save_all": True},
+                "check": {
+                    "field_checks": [
+                        {
+                            "fields": ["A", "B"],
+                            "check": f"{__name__}.check_sum_negative_two_fields",
+                        }
+                    ]
+                },
+            }
+        )
+    )
+
+    with monkeypatch.context() as context:
+        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        debugger = get_debugger(force_reload=True)
+        assert debugger is not None
+        assert len(debugger.check._resolved_field_checks) == 1
+
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=5,
+            ny=5,
+            nz=3,
+            nhalo=0,
+            backend=Backend.python(),
+        )
+        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+
+        def negate(A: FloatField, B: FloatField):
+            with computation(PARALLEL), interval(...):
+                B = -2.0 * A
+
+        stencil = stencil_factory.from_dims_halo(
+            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+        )
+
+        # A + B = 1 - 2 = -1 < 0: the pair triggers the check even though
+        # neither field alone would satisfy a single-field condition here.
+        with pytest.raises(RuntimeError, match=r"Check failed for fields \['A', 'B'\]"):
+            stencil(A_, B_)
+
+    assert debug_config.get_debugger(force_reload=True) is None
+
+
+def test_field_checks_two_field_combination_passes_when_pair_is_clean(
+    tmp_path: Path,
+) -> None:
+    """The two-argument check must not fire when the combination is clean."""
+    from ndsl.debug.debugger import CheckerConfig
+
+    checker = CheckerConfig(
+        field_checks=[
+            {
+                "fields": ["A", "B"],
+                "check": f"{__name__}.check_sum_negative_two_fields",
+            }
+        ]
+    )
+    assert len(checker._resolved_field_checks) == 1
+
+    debugger = Debugger(check=checker, save={"dir_name": str(tmp_path)}, rank=0)
+    a = np.ones((2, 2, 2))
+    b = np.zeros((2, 2, 2))
+    # A + B is never negative: no error expected.
+    debugger.check_fields({"A": a, "B": b}, "StencilX")
+
+
+def test_field_checks_two_field_combination_skipped_when_field_missing(
+    tmp_path: Path,
+) -> None:
+    """A combination check requires all listed fields in the same call."""
+    from ndsl.debug.debugger import CheckerConfig
+
+    checker = CheckerConfig(
+        field_checks=[
+            {
+                "fields": ["A", "B"],
+                "check": f"{__name__}.check_sum_negative_two_fields",
+            }
+        ]
+    )
+    debugger = Debugger(check=checker, save={"dir_name": str(tmp_path)}, rank=0)
+    # B is absent: the combination check must be skipped, not crash.
+    debugger.check_fields({"A": -np.ones((2, 2, 2))}, "StencilX")
+
+
 def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(

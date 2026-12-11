@@ -1,5 +1,6 @@
 import dataclasses
 import importlib
+import inspect
 import numbers
 import os
 import pathlib
@@ -38,6 +39,24 @@ class DebuggerStartFrom:
         return self.start_from_call < 0 or self.call_count >= self.start_from_call
 
 
+def _check_arity(check: Callable[..., Any]) -> int:
+    """Number of positional parameters the check callable expects.
+
+    Used to tell apart per-field checks (`check(field)`) from strict
+    combination checks (`check(field_a, field_b)`). Defaults to 1 when the
+    signature cannot be introspected.
+    """
+    try:
+        sig = inspect.signature(check)
+    except (TypeError, ValueError):
+        return 1
+    return sum(
+        1
+        for p in sig.parameters.values()
+        if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+    )
+
+
 @dataclasses.dataclass
 class CheckerConfig:
     """Sub-configuration for the value checks run after each stencil call.
@@ -49,7 +68,11 @@ class CheckerConfig:
             inf: true
             field_checks:
             - fields: [delp]
-                check: my_module.check_delp
+              check: my_module.check_delp
+            - fields: [delp, u]
+              check: my_module.check_delp_or_u
+            - fields: [delp, u]
+              check: my_module.check_delp_and_u
     """
 
     nan: bool = False
@@ -59,13 +82,20 @@ class CheckerConfig:
     """Check for any INF in field"""
 
     field_checks: list[dict[str, Any]] = dataclasses.field(default_factory=list)
-    """Custom per-field checks, e.g. `[{"fields": ["delp"], "check": "my_mod.check_delp"}]`.
-    Each `check` is an import path to a callable `check(field) -> bool`; when it
-    returns True for a field whose name is in `fields`, the data is dumped and a
-    RuntimeError is raised."""
+    """Custom field checks, e.g. `[{"fields": ["delp"], "check": "my_mod.check_delp"}]`.
+    Each `check` is an import path to a callable whose behaviour depends on its
+    number of positional parameters:
+
+    - one parameter, `check(field) -> bool`: run on each field listed in `fields`
+      independently (OR semantics, e.g. `delp` or `u`);
+    - two parameters, `check(field_a, field_b) -> bool`: run once on the strict
+      combination of the listed fields (AND semantics, e.g. `delp` and `u`),
+      requiring all of them to be present in the same call.
+
+    When a check returns True, the data is dumped and a RuntimeError is raised."""
 
     # Runtime data
-    _resolved_field_checks: list[tuple[list[str], Callable[[Any], bool]]] = (
+    _resolved_field_checks: list[tuple[list[str], Callable[..., bool], int]] = (
         dataclasses.field(default_factory=list)
     )
 
@@ -81,7 +111,14 @@ class CheckerConfig:
                     f"[Debugger] Cannot load field check '{check_path}': {e}"
                 )
                 continue
-            self._resolved_field_checks.append((fields, check_func))
+            arity = _check_arity(check_func)
+            if arity < 1 or (arity > 1 and len(fields) != arity) or not fields:
+                ndsl_log.error(
+                    f"[Debugger] Field check '{check_path}' expects {arity} "
+                    f"argument(s) but {len(fields)} field(s) were given: {fields}"
+                )
+                continue
+            self._resolved_field_checks.append((fields, check_func, arity))
 
 
 @dataclasses.dataclass
@@ -315,18 +352,47 @@ class Debugger:
         """Apply user-configured check functions to the matching fields.
 
         Each `checker.field_checks` entry binds a list of field names to a
-        callable `check(field) -> bool` (given as an import path in the
-        config). When the callable returns True for a matching field, the data
-        is dumped and a RuntimeError is raised.
+        callable (given as an import path in the config). The callable's arity
+        selects the semantics:
+
+        - one parameter, `check(field) -> bool`: run on each listed field
+          independently (OR semantics, e.g. `delp` or `u`);
+        - two parameters, `check(field_a, field_b) -> bool`: run once on the
+          strict combination of the listed fields (AND semantics, e.g. `delp`
+          and `u`), requiring all of them to be present in the same call.
+
+        When a check returns True, the data is dumped and a RuntimeError is
+        raised.
         """
-        for fields, check in self.check._resolved_field_checks:
-            for name, data in data_as_dict.items():
-                if name not in fields or data is None:
+        for fields, check, arity in self.check._resolved_field_checks:
+            if arity > 1:
+                # Strict combination: every listed field must be present.
+                if any(data_as_dict.get(name) is None for name in fields):
                     continue
-                if check(data):
+                args = [data_as_dict[name] for name in fields]
+                if check(*args):
                     self._save_on_disk(
                         data_as_dict, f"Check_{savename}", 0, False, "F", self.step
                     )
                     raise RuntimeError(
-                        f"[Debugger] Check failed for field '{name}' in '{savename}'\n"
+                        f"[Debugger] Check failed for fields {fields} "
+                        f"in '{savename}'\n"
                     )
+            else:
+                # Per-field check: run independently on each matching field.
+                for name, data in data_as_dict.items():
+                    if name not in fields or data is None:
+                        continue
+                    if check(data):
+                        self._save_on_disk(
+                            data_as_dict,
+                            f"Check_{savename}",
+                            0,
+                            False,
+                            "F",
+                            self.step,
+                        )
+                        raise RuntimeError(
+                            f"[Debugger] Check failed for field '{name}' "
+                            f"in '{savename}'\n"
+                        )

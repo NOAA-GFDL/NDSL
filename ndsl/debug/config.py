@@ -23,8 +23,12 @@ check:
     nan: False
     inf: True
     field_checks:
-        - fields: [delp]
-          check: my_module.check_delp
+        # One-argument check: run on each listed field independently (delp or u)
+        - fields: [delp, u]
+          check: my_module.check_field
+        # Two-argument check: run on the strict combination (delp and u)
+        - fields: [delp, u]
+          check: my_module.check_delp_and_u
 ```
 
 Functions:
