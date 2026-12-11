@@ -2,6 +2,20 @@
 
 We are building NDSL in the open. On this page we'll start to share our public roadmap. This allows you to track our progress and see what's coming in the future. Head over to the [community section](./community.md) for discussions, questions, collaboration opportunities, and development updates.
 
+## 2026.12.x
+
+- :robot: Agentic skills
+    - NDSL-Fortran port upgrade
+    - NDSL-Fortran port
+    - NDSL code review
+- :battery: More science included
+    - :sparkles: `CubedToLatLon` with 2nd order interpolation
+    - :sparkles: More metric terms
+        - `ec1` / `ec2`: x/y/z cartesian unit vectors at cell centers
+        - `en1` / `en2`: x/y/z cartesian unit normals on edges
+- :beetle: Fixed compiler flags for arm-based MacOS hardware
+- :beetle: updated DaCe & GT4py to fix regression found with `pace`'s baroclinic test case
+
 ## 2026.11.x
 
 - :sparkles: Support for nested grids

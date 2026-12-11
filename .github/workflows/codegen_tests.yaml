@@ -1,4 +1,4 @@
-# This file tests `ndsl-gencode`, the code generator that's shipped with NDSL.
+# This workflow tests `ndsl-gencode`, the code generator that's shipped with NDSL.
 name: "NDSL codgen tests"
 
 # Run these these whenever ...
