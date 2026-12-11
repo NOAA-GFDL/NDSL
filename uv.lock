@@ -675,8 +675,8 @@ wheels = [
 
 [[package]]
 name = "dace"
-version = "2.0.0a10"
-source = { git = "https://github.com/FlorianDeconinck/dace.git?rev=2d350db901840d7024a707a299c28b7b4b1f951c#2d350db901840d7024a707a299c28b7b4b1f951c" }
+version = "2.0.0b2"
+source = { git = "https://github.com/romanc/dace.git?rev=65615ef2ff8682b720bdc12299f6b9aef0809efc#65615ef2ff8682b720bdc12299f6b9aef0809efc" }
 dependencies = [
     { name = "astunparse" },
     { name = "click" },
@@ -841,11 +841,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.4"
+version = "3.29.7"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d8/28/3893324bcadf8f89b1616637468d766af3f625008c0735bf704fdfa86617/filelock-4.2.4.tar.gz", hash = "sha256:c6d8663535e1650ee430507b4ffbac7b464dd64b7647ea0112a9f406499d163d", size = 652444, upload-time = "2026-10-19T01:57:51.001Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/35/94/00f2059e4835eace3ae8fde680b932c496f8ec7bdc99168dfa53fb2e6b79/filelock-3.29.7.tar.gz", hash = "sha256:5b481979797ae69e72f0b389d89a80bdd585c260c5b3f1fb9c0a5ba9bb3f195d", size = 71521, upload-time = "2026-07-08T05:46:58.716Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/1b/5e74289a1878e666bb4b65fe5805a04cafcac2aa5f519ef1ead67ef91c56/filelock-4.2.4-py3-none-any.whl", hash = "sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e", size = 162475, upload-time = "2026-10-19T01:57:49.419Z" },
+    { url = "https://files.pythonhosted.org/packages/60/02/be4a57b60c7149b55b9e3b3c13f609cd8eb5307c751f22bd8fb8d262e75b/filelock-3.29.7-py3-none-any.whl", hash = "sha256:987db6f789a3a2a59f55081801b2b3697cb97e2a736b5f1a9e99b559285fbc51", size = 46036, upload-time = "2026-07-08T05:46:57.53Z" },
 ]
 
 [[package]]
@@ -991,10 +991,10 @@ wheels = [
 
 [[package]]
 name = "gridtools-cpp"
-version = "2.3.9"
+version = "2.4.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b6/8f/08ae062f2b7714c2753faeeead091fc5aa6344ec919ff63d242b95990573/gridtools_cpp-2.3.9-py3-none-any.whl", hash = "sha256:e4deefd804670e101083df9eb27d6b454e3d39ae903b4f7b043846a181452286", size = 1044245, upload-time = "2025-04-11T13:55:39.966Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/a9/5f6e16f6189c4f4de5ea7f3ec155c852c4c9c2a6675dd0fe6eb7127c0305/gridtools_cpp-2.4.0-py3-none-any.whl", hash = "sha256:dab5b259cc214e07ec2366afda06003c2e92411124744f2ea1fd88ca11a6fe63", size = 1051598, upload-time = "2026-12-09T11:21:47.496Z" },
 ]
 
 [[package]]
@@ -1008,8 +1008,8 @@ wheels = [
 
 [[package]]
 name = "gt4py"
-version = "1.2.3.post6+29242f13"
-source = { git = "https://github.com/Gridtools/gt4py.git?rev=29242f13d1ebee5576eceb1c8db147894e021e89#29242f13d1ebee5576eceb1c8db147894e021e89" }
+version = "1.2.7.post3+63658687"
+source = { git = "https://github.com/Gridtools/gt4py.git?rev=636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba#636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "attrs" },
@@ -1807,11 +1807,11 @@ requires-dist = [
     { name = "cftime" },
     { name = "cupy-cuda12x", marker = "extra == 'cuda12'", specifier = ">=12.0" },
     { name = "cupy-cuda13x", marker = "extra == 'cuda13'", specifier = ">=14.0" },
-    { name = "dace", git = "https://github.com/FlorianDeconinck/dace.git?rev=2d350db901840d7024a707a299c28b7b4b1f951c" },
+    { name = "dace", git = "https://github.com/romanc/dace.git?rev=65615ef2ff8682b720bdc12299f6b9aef0809efc" },
     { name = "dacite" },
     { name = "dask" },
     { name = "f90nml", specifier = ">=1.1.0" },
-    { name = "gt4py", git = "https://github.com/Gridtools/gt4py.git?rev=29242f13d1ebee5576eceb1c8db147894e021e89" },
+    { name = "gt4py", git = "https://github.com/Gridtools/gt4py.git?rev=636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba" },
     { name = "h5netcdf" },
     { name = "h5py" },
     { name = "ipykernel", marker = "extra == 'demos'" },
