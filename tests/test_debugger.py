@@ -210,7 +210,7 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
 
 def check_negative(field) -> bool:
     """Example custom field check: True when any value of the field is negative."""
-    return bool((field[:] < 0).any())
+    return (field[:] < 0).any()
 
 
 def test_field_checks_apply_custom_condition_on_named_field(

@@ -43,19 +43,19 @@ class CheckerConfig:
     Example YAML::
 
         checker:
-          nan: true
-          inf: true
-          field_checks:
+            nan: true
+            inf: true
+            field_checks:
             - fields: [delp]
-              check: my_module.check_delp
+                check: my_module.check_delp
     """
 
     nan: bool = False
     inf: bool = True
     field_checks: list[dict[str, Any]] = dataclasses.field(default_factory=list)
-    """Custom per-field checks, e.g. ``[{"fields": ["delp"], "check": "my_mod.check_delp"}]``.
-    Each ``check`` is an import path to a callable ``check(field) -> bool``; when it
-    returns True for a field whose name is in ``fields``, the data is dumped and a
+    """Custom per-field checks, e.g. `[{"fields": ["delp"], "check": "my_mod.check_delp"}]`.
+    Each `check` is an import path to a callable `check(field) -> bool`; when it
+    returns True for a field whose name is in `fields`, the data is dumped and a
     RuntimeError is raised."""
 
     # Runtime data
@@ -229,7 +229,7 @@ class Debugger:
         """Check all fields of a stencil call for NaN and Inf values.
 
         If any are found, save the data on disk and raise.
-        Controlled by the ``checker.nan`` / ``checker.inf`` options.
+        Controlled by the `checker.nan` / `checker.inf` options.
         """
         if not (self.checker.nan or self.checker.inf):
             return
@@ -266,8 +266,8 @@ class Debugger:
     def check_fields(self, data_as_dict: dict, savename: str) -> None:
         """Apply user-configured check functions to the matching fields.
 
-        Each ``checker.field_checks`` entry binds a list of field names to a
-        callable ``check(field) -> bool`` (given as an import path in the
+        Each `checker.field_checks` entry binds a list of field names to a
+        callable `check(field) -> bool` (given as an import path in the
         config). When the callable returns True for a matching field, the data
         is dumped and a RuntimeError is raised.
         """
