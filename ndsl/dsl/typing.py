@@ -2,9 +2,10 @@ from typing import TypeAlias
 
 import numpy as np
 import numpy.typing as npt
-from gt4py.cartesian import gtscript
 
 from ndsl.dsl import NDSL_GLOBAL_PRECISION
+
+from gt4py.cartesian import gtscript
 
 # A Field
 Field = gtscript.Field

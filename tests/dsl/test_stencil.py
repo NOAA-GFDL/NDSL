@@ -2,7 +2,6 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
-from gt4py.storage import empty, ones
 
 from ndsl import (
     CompilationConfig,
@@ -42,6 +41,8 @@ from ndsl.dsl.typing import (
 )
 from ndsl.quantity import Quantity
 from tests.dsl import utils
+
+from gt4py.storage import empty, ones
 
 
 def test_timing_collector() -> None:

@@ -6,13 +6,14 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
-from gt4py import storage as gt_storage
 
 from ndsl.config import Backend
 from ndsl.dsl.typing import Float
 from ndsl.initialization import DataDimensions, GridSizer
 from ndsl.quantity import Quantity, QuantityHaloSpec
 from ndsl.quantity.quantity import normalize_dimensions
+
+from gt4py import storage as gt_storage
 
 
 class QuantityFactory:
