@@ -39,7 +39,8 @@ classifiers = [
 dependencies = [
   # DaCe branch to follow: https://github.com/spcl/dace/pull/2819
   "dace @ git+https://github.com/romanc/dace.git@65615ef2ff8682b720bdc12299f6b9aef0809efc",
-  "gt4py>=1.2.6",
+  # Mainline (after 1.2.7) including latest fix for `@gtscritp.lazy_function()`s
+  "gt4py @ git+https://github.com/Gridtools/gt4py.git@636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba",
   "mpi4py>=4.1",
   "cftime",
   "xarray>=2025.01.2",  # datatree + fixes
