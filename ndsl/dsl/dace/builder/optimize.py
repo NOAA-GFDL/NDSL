@@ -19,13 +19,10 @@ from dace.transformation.dataflow.add_threadblock_map import AddThreadBlockMap
 from dace.transformation.helpers import get_parent_map
 
 from ndsl import Backend, OptimizationConfig, ndsl_log
+from ndsl.debug import get_debugger
 from ndsl.dsl.dace.builder.cache import BuildInfo
-from ndsl.dsl.dace.builder.sdfg.debug_passes import (
-    negative_delp_checker,
-    negative_qtracers_checker,
-    sdfg_nan_checker,
-)
 from ndsl.dsl.dace.builder.stree import CPUPipeline, GPUPipeline, StreePipeline
+from ndsl.dsl.dace.builder.stree.optimizations import add_nan_checks
 from ndsl.dsl.dace.builder.stree.optimizations.kernelize_maps import kernalize
 from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.dsl.dace.hardware_config import get_gpu_hardware_defaults
@@ -443,6 +440,21 @@ def optimize_full_program_sdfg(
                     compress=True,
                 )
 
+    # Debugging injection
+    debugger = get_debugger()
+    if debugger:
+        with DaCeProgress("Tooling the SDFG for debug"):
+            if debugger.check.nan:
+                with DaCeProgress("Schedule Tree: generate from SDFG"):
+                    # Break all loops into uni-dimensional loops to simplify optimizations
+                    stree = parsed_sdfg.as_schedule_tree()
+
+                with DaCeProgress("Apply NaN checks after every writes"):
+                    add_nan_checks(stree)
+
+                with DaCeProgress("Schedule Tree: go back to SDFG"):
+                    parsed_sdfg = _tree_as_sdfg(stree)
+
     with DaCeProgress("Inline SDFGs & Fuse states"):
         ctr_sdfg = inline_sdfgs(parsed_sdfg)
         ctr_state = fuse_states(parsed_sdfg)
@@ -463,14 +475,6 @@ def optimize_full_program_sdfg(
                     arr.lifetime = dtypes.AllocationLifetime.Scope
             memory_pooled = float(memory_pooled) / (1024 * 1024)
             ndsl_log.debug(f"Pooled {memory_pooled:.2f} mb")
-
-    # Set of debug tools inserted in the SDFG when dace.conf "syncdebug"
-    # is turned on.
-    if config.get_sync_debug():
-        with DaCeProgress("Tooling the SDFG for debug"):
-            sdfg_nan_checker(parsed_sdfg)
-            negative_delp_checker(parsed_sdfg)
-            negative_qtracers_checker(parsed_sdfg)
 
     # Compile
     with DaCeProgress("Codegen & compile"):

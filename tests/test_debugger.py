@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 import yaml
 
 from ndsl import NDSLRuntime
@@ -9,7 +10,7 @@ from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
-from ndsl.debug.debugger import Debugger, DebuggerStartFrom
+from ndsl.debug.debugger import Debugger, DebuggerStartFrom, SaveConfig
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.typing import FloatField
 
@@ -19,12 +20,16 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
     config_path.write_text(
         yaml.dump(
             {
-                "stencils_or_class": ["StencilA"],
-                "track_parameter_by_name": ["alpha"],
-                "save_compute_domain_only": True,
-                "dir_name": str(tmp_path),
-                "save_all": False,
-                "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
+                "control": {
+                    "compute_domain_only": True,
+                    "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
+                },
+                "save": {
+                    "dir_name": str(tmp_path),
+                    "stencils_or_class": ["StencilA"],
+                    "track_parameter_by_name": ["alpha"],
+                    "save_all": False,
+                },
             }
         )
     )
@@ -35,13 +40,13 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
 
         assert isinstance(debugger, Debugger)
         assert debugger.rank == 0
-        assert debugger.stencils_or_class == ["StencilA"]
-        assert debugger.track_parameter_by_name == ["alpha"]
-        assert debugger.save_compute_domain_only is True
-        assert debugger.dir_name == str(tmp_path)
-        assert debugger.save_all is False
-        assert debugger.save_from.ndslruntime_name == "StencilA"
-        assert debugger.save_from.start_from_call == 2
+        assert debugger.save.stencils_or_class == ["StencilA"]
+        assert debugger.save.track_parameter_by_name == ["alpha"]
+        assert debugger.control.compute_domain_only is True
+        assert debugger.save.dir_name == str(tmp_path)
+        assert debugger.save.save_all is False
+        assert debugger.control.save_from.ndslruntime_name == "StencilA"
+        assert debugger.control.save_from.start_from_call == 2
 
     assert debug_config.get_debugger() is None
 
@@ -68,24 +73,31 @@ def test_debugger_start_from_threshold() -> None:
 
 def test_debugger_track_data_creates_track_file(tmp_path: Path) -> None:
     debugger = Debugger(
-        track_parameter_by_name=["x"],
-        dir_name=str(tmp_path),
+        save={"track_parameter_by_name": ["x"], "dir_name": str(tmp_path)},
         rank=1,
     )
 
     debugger.track_data({"x": np.arange(3), "y": np.arange(2)}, "MyStencil", is_in=True)
 
-    track_file = tmp_path / "debug" / "tracks" / "x" / "R1" / "0_x_MyStencil-In.nc4"
+    track_file = (
+        tmp_path / "debug" / "savepoints" / "R1" / "T000000_MyStencil-Call0-In.nc4"
+    )
     assert track_file.exists()
     assert debugger.track_parameter_count["x"] == 1
 
 
 def test_debugger_save_from_waits_until_threshold(tmp_path: Path) -> None:
     debugger = Debugger(
-        stencils_or_class=["StencilA"],
-        save_all=False,
-        dir_name=str(tmp_path),
-        save_from=DebuggerStartFrom(ndslruntime_name="StencilA", start_from_call=1),
+        control={
+            "save_from": DebuggerStartFrom(
+                ndslruntime_name="StencilA", start_from_call=1
+            )
+        },
+        save=SaveConfig(
+            stencils_or_class=["StencilA"],
+            save_all=False,
+            dir_name=str(tmp_path),
+        ),
         rank=0,
     )
 
@@ -111,10 +123,12 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
     config_path.write_text(
         yaml.dump(
             {
-                "stencils_or_class": ["DebugCode", "OtherStencil"],
-                "track_parameter_by_name": ["A", "B"],
-                "dir_name": str(tmp_path),
-                "save_all": True,
+                "save": {
+                    "dir_name": str(tmp_path),
+                    "stencils_or_class": ["DebugCode", "OtherStencil"],
+                    "track_parameter_by_name": ["A", "B"],
+                    "save_all": True,
+                },
             }
         )
     )
@@ -169,30 +183,132 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
             / "R0"
             / f"S000003_{qualname_of_locals}.DebugCode-Call0-Out.nc4"
         )
-        track_file_a = (
+        track_file_in = (
             tmp_path
             / "debug"
-            / "tracks"
-            / "A"
+            / "savepoints"
             / "R0"
-            / f"0_A_{qualname_of_locals}.DebugCode-In.nc4"
+            / f"T000000_{qualname_of_locals}.DebugCode-Call0-In.nc4"
         )
-        track_file_b = (
+        track_file_out = (
             tmp_path
             / "debug"
-            / "tracks"
-            / "B"
+            / "savepoints"
             / "R0"
-            / f"0_B_{qualname_of_locals}.DebugCode-In.nc4"
+            / f"T000003_{qualname_of_locals}.DebugCode-Call3-Out.nc4"
         )
 
         assert input_file.exists(), "NDSLRuntime should save input data"
         assert output_file.exists(), "NDSLRuntime should save output data"
-        assert track_file_a.exists(), "Debugger should track A input data"
-        assert track_file_b.exists(), "Debugger should track B input data"
+        assert track_file_in.exists(), "Debugger should track the stencil input data"
+        assert track_file_out.exists(), "Debugger should track the stencil output data"
         assert debugger
         assert debugger.step == 4
         assert (A_.field[:] == B_.field[:]).all()
+
+    # Unset the debugger
+    assert debug_config.get_debugger(force_reload=True) is None
+
+
+def check_negative(field) -> bool:
+    """Example custom field check: True when any value of the field is negative."""
+    return (field[:] < 0).any()
+
+
+def test_field_checks_apply_custom_condition_on_named_field(
+    tmp_path: Path, monkeypatch
+) -> None:
+    config_path = tmp_path / "ndsl_debug_config.yaml"
+    config_path.write_text(
+        yaml.dump(
+            {
+                "save": {"dir_name": str(tmp_path), "save_all": True},
+                "check": {
+                    "field_checks": [
+                        {"fields": ["B"], "check": f"{__name__}.check_negative"}
+                    ]
+                },
+            }
+        )
+    )
+
+    with monkeypatch.context() as context:
+        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        debugger = get_debugger(force_reload=True)
+        assert debugger is not None
+        assert len(debugger.check._resolved_field_checks) == 1
+
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=5,
+            ny=5,
+            nz=3,
+            nhalo=0,
+            backend=Backend.python(),
+        )
+        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+
+        def negate(A: FloatField, B: FloatField):
+            with computation(PARALLEL), interval(...):
+                B = -A
+
+        stencil = stencil_factory.from_dims_halo(
+            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+        )
+
+        with pytest.raises(RuntimeError, match="Check failed for field 'B'"):
+            stencil(A_, B_)
+
+    # Unset the debugger
+    assert debug_config.get_debugger(force_reload=True) is None
+
+
+def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+    config_path = tmp_path / "ndsl_debug_config.yaml"
+    config_path.write_text(
+        yaml.dump(
+            {
+                "check": {"nan": True},
+                "save": {"dir_name": str(tmp_path), "save_all": True},
+            }
+        )
+    )
+
+    with monkeypatch.context() as context:
+        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        debugger = get_debugger(force_reload=True)
+        assert debugger is not None
+        assert debugger.check.nan is True
+
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=5,
+            ny=5,
+            nz=3,
+            nhalo=0,
+            backend=Backend.python(),
+        )
+
+        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+
+        def divide_by_zero(A: FloatField, B: FloatField):
+            with computation(PARALLEL), interval(...):
+                B = A / 0.0
+
+        stencil = stencil_factory.from_dims_halo(
+            divide_by_zero, compute_dims=[I_DIM, J_DIM, K_DIM]
+        )
+
+        with pytest.raises(RuntimeError, match="Inf detected"):
+            stencil(A_, B_)
+
+        # The offending data should have been dumped next to the savepoints,
+        # with the "C" (check) prefix used for checker dumps.
+        savepoints_dir = tmp_path / "debug" / "savepoints" / "R0"
+        assert any(
+            p.name.startswith("C") and "_Inf_" in p.name and p.name.endswith("-Out.nc4")
+            for p in savepoints_dir.glob("C*_Inf_*-Out.nc4")
+        ), "Debugger should dump data with a C-prefixed file when Inf is detected"
 
     # Unset the debugger
     assert debug_config.get_debugger(force_reload=True) is None

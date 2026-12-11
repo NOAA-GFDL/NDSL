@@ -1,7 +1,9 @@
 import dataclasses
+import importlib
 import numbers
 import os
 import pathlib
+from collections.abc import Callable
 from typing import Any
 
 import pandas as pd
@@ -18,7 +20,9 @@ class DebuggerStartFrom:
 
     # Configuration
     ndslruntime_name: str = ""
+    """Name of NDSLRuntime derived class that is used to track"""
     start_from_call: int = -1
+    """Number of call before debugger starts recording"""
 
     # Runtime data
     call_count: int = -1
@@ -35,17 +39,127 @@ class DebuggerStartFrom:
 
 
 @dataclasses.dataclass
+class CheckerConfig:
+    """Sub-configuration for the value checks run after each stencil call.
+
+    Example YAML::
+
+        checker:
+            nan: true
+            inf: true
+            field_checks:
+            - fields: [delp]
+                check: my_module.check_delp
+    """
+
+    nan: bool = False
+    """Check for any NaN in field"""
+
+    inf: bool = True
+    """Check for any INF in field"""
+
+    field_checks: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    """Custom per-field checks, e.g. `[{"fields": ["delp"], "check": "my_mod.check_delp"}]`.
+    Each `check` is an import path to a callable `check(field) -> bool`; when it
+    returns True for a field whose name is in `fields`, the data is dumped and a
+    RuntimeError is raised."""
+
+    # Runtime data
+    _resolved_field_checks: list[tuple[list[str], Callable[[Any], bool]]] = (
+        dataclasses.field(default_factory=list)
+    )
+
+    def __post_init__(self) -> None:
+        for entry in self.field_checks:
+            fields = list(entry.get("fields", []))
+            check_path = entry.get("check", "")
+            try:
+                module_path, func_name = check_path.rsplit(".", 1)
+                check_func = getattr(importlib.import_module(module_path), func_name)
+            except (ValueError, ImportError, AttributeError) as e:
+                ndsl_log.error(
+                    f"[Debugger] Cannot load field check '{check_path}': {e}"
+                )
+                continue
+            self._resolved_field_checks.append((fields, check_func))
+
+
+@dataclasses.dataclass
+class SaveConfig:
+    """Sub-configuration for the data-saving behaviour of the debugger.
+
+    Example YAML::
+
+        save:
+            stencils_or_class: [StencilA]
+            track_parameter_by_name: [alpha]
+            save_all: False
+    """
+
+    stencils_or_class: list[str] = dataclasses.field(default_factory=list)
+    """Save inputs and outputs of stencil or NDSLRuntime derived class"""
+
+    track_parameter_by_name: list[str] = dataclasses.field(default_factory=list)
+    """Save stencil or NDSLRuntime derived class that have a parameter that match the list"""
+
+    save_all: bool = False
+    """Save all stencils/classes inputs and outputs"""
+
+    dir_name: str = "./"
+    """Saved all data in given directory"""
+
+
+@dataclasses.dataclass
+class ControlConfig:
+    """Sub-configuration for controlling when and where the debugger runs.
+
+    Example YAML::
+
+        control:
+            execute_only_on_rank: -1
+            compute_domain_only: false
+            save_from: {ndslruntime_name: StencilA, start_from_call: 2}
+    """
+
+    execute_only_on_rank: int = -1
+    """Apply the debugger on only one rank"""
+
+    compute_domain_only: bool = False
+    """Apply to compute domain only"""
+
+    save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
+    """Starts the debugger after a class was called N times"""
+
+    def __post_init__(self) -> None:
+        if isinstance(self.save_from, dict):
+            self.save_from = DebuggerStartFrom(**self.save_from)
+
+    def can_run(self, rank: int) -> bool:
+        """Whether the debugger may run on the given rank: the rank restriction
+        must pass and the `save_from` threshold must have been reached."""
+        if self.execute_only_on_rank >= 0 and self.execute_only_on_rank != rank:
+            return False
+        return self.save_from.can_run()
+
+
+@dataclasses.dataclass
 class Debugger:
-    """Debugger relying on `ndsl.debug.config` for setup capable
-    of doing automatic data save on external configuration."""
+    """Debugger relying on `ndsl.debug.config` for setup capable of:
+    - Automatic data save (`st:X` backends only)
+    - Track field by name
+    - Check for NaN, INF or custom field check (`st:X` backend only except NaN check)
+    - Restrict application to rank, compute domain only, delay
+    """
 
     # Configuration
-    stencils_or_class: list[str] = dataclasses.field(default_factory=list)
-    track_parameter_by_name: list[str] = dataclasses.field(default_factory=list)
-    save_compute_domain_only: bool = False
-    dir_name: str = "./"
-    save_all: bool = False
-    save_from: DebuggerStartFrom = dataclasses.field(default_factory=DebuggerStartFrom)
+    control: ControlConfig = dataclasses.field(default_factory=ControlConfig)
+    """Options for controlling when and where the debugger runs"""
+
+    save: SaveConfig = dataclasses.field(default_factory=SaveConfig)
+    """Options for saving data"""
+
+    check: CheckerConfig = dataclasses.field(default_factory=CheckerConfig)
+    """Options for checking outputs"""
 
     # Runtime data
     rank: int = -1
@@ -54,12 +168,16 @@ class Debugger:
     track_parameter_count: dict[str, int] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if isinstance(self.save_from, dict):
-            self.save_from = DebuggerStartFrom(**self.save_from)
+        if isinstance(self.control, dict):
+            self.control = ControlConfig(**self.control)
+        if isinstance(self.save, dict):
+            self.save = SaveConfig(**self.save)
+        if isinstance(self.check, dict):
+            self.check = CheckerConfig(**self.check)
 
     def _to_xarray(self, data: Any, name: str | None) -> xr.DataArray:
         if isinstance(data, Quantity):
-            if self.save_compute_domain_only:
+            if self.control.compute_domain_only:
                 mem = data.field
                 shp = data.field.shape
             else:
@@ -79,49 +197,16 @@ class Debugger:
             return xr.DataArray([0])
         return xr.DataArray(mem, dims=[f"dim_{i}_{s}" for i, s in enumerate(shp)])
 
-    def track_data(self, data_as_dict: dict, source_as_name: str, is_in: bool) -> None:
-        for name, data in data_as_dict.items():
-            if name not in self.track_parameter_by_name:
-                continue
-
-            if name not in self.track_parameter_count:
-                self.track_parameter_count[name] = 0
-            count = self.track_parameter_count[name]
-
-            path = pathlib.Path(f"{self.dir_name}/debug/tracks/{name}/R{self.rank}/")
-            os.makedirs(path, exist_ok=True)
-            path = pathlib.Path(
-                f"{path}/{count}_{name}_{source_as_name}-{'In' if is_in else 'Out'}.nc4"
-            )
-            try:
-                self._to_xarray(data, name).to_netcdf(path)
-            except ValueError as e:
-                from ndsl import ndsl_log
-
-                ndsl_log.error(f"[Debugger] Failure to save {data}: {e}")
-
-            self.track_parameter_count[name] += 1
-
-    def save_as_dataset(self, data_as_dict: dict, savename: str, is_in: bool) -> None:
-        """Save dictionary of data to NetCDF
-
-        Note: Unknown types in the dictionary won't be saved.
-        """
-        self.track_data(data_as_dict, savename, is_in)
-
-        if is_in:
-            self.save_from.record(savename)
-
-        if savename not in self.stencils_or_class and not self.save_all:
-            return
-
-        call_count = self.calls_count.setdefault(savename, 0)
-        if not is_in:
-            self.calls_count[savename] += 1
-
-        if not self.save_from.can_run():
-            return
-
+    def _save_on_disk(
+        self,
+        data_as_dict: dict,
+        savename: str,
+        call_count: int,
+        is_in: bool,
+        prefix: str,
+        step: int,
+    ) -> None:
+        """Save data on disk as NetCDF"""
         data_arrays = {}
         for name, data in data_as_dict.items():
             if data is None:
@@ -134,13 +219,114 @@ class Debugger:
             else:
                 data_arrays[name] = self._to_xarray(data, name)
 
-        path = pathlib.Path(f"{self.dir_name}/debug/savepoints/R{self.rank}/")
+        path = pathlib.Path(f"{self.save.dir_name}/debug/savepoints/R{self.rank}/")
         os.makedirs(path, exist_ok=True)
         path = pathlib.Path(
-            f"{path}/S{self.step:06d}_{savename}-Call{call_count}-{'In' if is_in else 'Out'}.nc4"
+            f"{path}/{prefix}{step:06d}_{savename}-Call{call_count}-{'In' if is_in else 'Out'}.nc4"
         )
         try:
             xr.Dataset(data_arrays).to_netcdf(path)
         except ValueError as e:
             ndsl_log.error(f"[DebugInfo] Failure to save {savename}: {e}")
+
+    def track_data(self, data_as_dict: dict, source_as_name: str, is_in: bool) -> None:
+        if not self.control.can_run(self.rank):
+            return
+
+        for name in data_as_dict:
+            if name not in self.save.track_parameter_by_name:
+                continue
+
+            if name not in self.track_parameter_count:
+                self.track_parameter_count[name] = 0
+            count = self.track_parameter_count[name]
+
+            self._save_on_disk(data_as_dict, source_as_name, count, is_in, "T", count)
+
+            self.track_parameter_count[name] += 1
+
+    def save_as_dataset(self, data_as_dict: dict, savename: str, is_in: bool) -> None:
+        """Save dictionary of data to NetCDF
+
+        Note: Unknown types in the dictionary won't be saved.
+        """
+        if is_in:
+            self.control.save_from.record(savename)
+
+        if not self.control.can_run(self.rank):
+            return
+
+        self.track_data(data_as_dict, savename, is_in)
+
+        if savename not in self.save.stencils_or_class and not self.save.save_all:
+            return
+
+        call_count = self.calls_count.setdefault(savename, 0)
+        if not is_in:
+            self.calls_count[savename] += 1
+
+        self._save_on_disk(data_as_dict, savename, call_count, is_in, "S", self.step)
+
         self.step += 1
+
+    def check_nan(self, data_as_dict: dict, savename: str) -> None:
+        """Check all fields of a stencil call for NaN and Inf values.
+
+        If any are found, save the data on disk and raise.
+        Controlled by the `checker.nan` / `checker.inf` options.
+        """
+        if not (self.check.nan or self.check.inf):
+            return
+
+        for name, data in data_as_dict.items():
+            if isinstance(data, Quantity):
+                arr = data.field if self.control.compute_domain_only else data[:]
+            elif hasattr(data, "shape") and hasattr(data, "dtype"):
+                arr = data
+            else:
+                continue
+            if arr.dtype.kind != "f":
+                continue
+            if self.check.nan and bool((arr != arr).any()):
+                self._save_on_disk(
+                    data_as_dict, f"NaN_{savename}", 0, False, "C", self.step
+                )
+                raise RuntimeError(
+                    f"[Debugger] NaN detected in field '{name}' in '{savename}'\n"
+                )
+            if self.check.inf and bool(
+                ((arr == float("inf")) | (arr == float("-inf"))).any()
+            ):
+                self._save_on_disk(
+                    data_as_dict, f"Inf_{savename}", 0, False, "C", self.step
+                )
+                raise RuntimeError(
+                    f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
+                )
+
+    def run_checks(self, data_as_dict: dict, savename: str) -> None:
+        """Run all enabled checks (NaN/Inf and custom field checks)."""
+        if not self.control.can_run(self.rank):
+            return
+        self.check_nan(data_as_dict, savename)
+        self.check_fields(data_as_dict, savename)
+
+    def check_fields(self, data_as_dict: dict, savename: str) -> None:
+        """Apply user-configured check functions to the matching fields.
+
+        Each `checker.field_checks` entry binds a list of field names to a
+        callable `check(field) -> bool` (given as an import path in the
+        config). When the callable returns True for a matching field, the data
+        is dumped and a RuntimeError is raised.
+        """
+        for fields, check in self.check._resolved_field_checks:
+            for name, data in data_as_dict.items():
+                if name not in fields or data is None:
+                    continue
+                if check(data):
+                    self._save_on_disk(
+                        data_as_dict, f"Check_{savename}", 0, False, "F", self.step
+                    )
+                    raise RuntimeError(
+                        f"[Debugger] Check failed for field '{name}' in '{savename}'\n"
+                    )
