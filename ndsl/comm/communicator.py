@@ -48,6 +48,7 @@ def to_numpy(array, dtype=None) -> np.ndarray:  # type: ignore[no-untyped-def]
 
 
 P = TypeVar("P", bound=Partitioner)
+T = TypeVar("T")
 
 
 class Communicator(abc.ABC, Generic[P]):
@@ -636,6 +637,21 @@ class Communicator(abc.ABC, Generic[P]):
                 if boundary is not None:
                     self._boundaries[boundary_type] = boundary
         return self._boundaries
+
+    def Split(self, color, key) -> CommABC:  # type: ignore[no-untyped-def]
+        return self.comm.Split(color=color, key=key)
+
+    def Scatterv(self, sendbuf, recvbuf, root=0, **kwargs):  # type: ignore[no-untyped-def]
+        self.comm.Scatterv(sendbuf=sendbuf, recvbuf=sendbuf, root=root, **kwargs)
+
+    def Gatherv(self, sendbuf, recvbuf, root=0, **kwargs):  # type: ignore[no-untyped-def]
+        self.comm.Gatherv(sendbuf=sendbuf, recvbuf=sendbuf, root=root, **kwargs)
+
+    def Get_group(self) -> T:  # type: ignore[no-untyped-def]
+        return self.comm.Get_group()
+
+    def Create_group(self, group) -> CommABC:  # type: ignore[no-untyped-def]
+        return self.comm.Create_group(group)
 
 
 def bcast_metadata_list(comm: CommABC, quantity_list: list[Quantity]):  # type: ignore[no-untyped-def]
