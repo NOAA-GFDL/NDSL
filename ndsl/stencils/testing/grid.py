@@ -9,6 +9,7 @@ from ndsl.comm.partitioner import TilePartitioner
 from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM, N_HALO_DEFAULT
 from ndsl.dsl.stencil import GridIndexing
+from ndsl.dsl.typing import Float64
 from ndsl.grid.generation import GridDefinitions
 from ndsl.grid.geometry import get_center_vector
 from ndsl.grid.gnomonic import lon_lat_to_xyz, normalize_xyz
@@ -557,24 +558,28 @@ class Grid:
         ec1 = self.quantity_factory.zeros(
             dims=GridDefinitions.ec1.dims,
             units=GridDefinitions.ec1.units,
+            dtype=Float64,
             allow_mismatch_float_precision=True,
         )
         ec1[:-1, :-1, :] = ec1_data[:]
         ec2 = self.quantity_factory.zeros(
             dims=GridDefinitions.ec2.dims,
             units=GridDefinitions.ec2.units,
+            dtype=Float64,
             allow_mismatch_float_precision=True,
         )
         ec2[:-1, :-1, :] = ec2_data[:]
         en1 = self.quantity_factory.zeros(
             dims=GridDefinitions.en1.dims,
             units=GridDefinitions.en1.units,
+            dtype=Float64,
             allow_mismatch_float_precision=True,
         )
         en1[:-1, :, :] = en1_data[:]
         en2 = self.quantity_factory.zeros(
             dims=GridDefinitions.en2.dims,
             units=GridDefinitions.en2.units,
+            dtype=Float64,
             allow_mismatch_float_precision=True,
         )
         en2[:, :-1, :] = en2_data[:]

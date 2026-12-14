@@ -1581,8 +1581,15 @@ class MetricTerms:
     def area_c(self) -> Quantity:
         """The area of each c-grid cell."""
         if self._area_c is None:
-            self._area_c = self._compute_area_c()
+            self._area_c, self._area_c_64 = self._compute_area_c()
         return self._area_c  # type: ignore[return-value]
+
+    @property
+    def area_c_64(self) -> Quantity:
+        """The area of each c-grid cell."""
+        if self._area_c is None:
+            self._area_c, self._area_c_64 = self._compute_area_c()
+        return self._area_c_64
 
     @functools.cached_property
     def _dgrid_xyz_64(self) -> Quantity:
@@ -2243,7 +2250,10 @@ class MetricTerms:
             gridtype="B",
             direction="i",
         )
-        return quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64)
+        return (
+            quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64),
+            area_cgrid_64,
+        )
 
     def _compute_area_c_cartesian(self):
         area_cgrid_64 = self.quantity_factory.ones(
@@ -2253,7 +2263,10 @@ class MetricTerms:
             allow_mismatch_float_precision=True,
         )
         area_cgrid_64[:, :] = self._dx_const * self._dy_const
-        return quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64)
+        return (
+            quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64),
+            area_cgrid_64,
+        )
 
     def _set_hybrid_pressure_coefficients(
         self,
@@ -2305,11 +2318,9 @@ class MetricTerms:
             self._np,
         )
 
-        ec1 = quantity_cast_to_model_float(self.quantity_factory, ec1_64)
         self._ec1_64 = ec1_64
-        ec2 = quantity_cast_to_model_float(self.quantity_factory, ec2_64)
         self._ec2_64 = ec2_64
-        return ec1, ec2
+        return ec1_64, ec2_64
 
     def _calculate_center_vectors_cartesian(self):
         ec1_64 = self.quantity_factory.ones(
@@ -2327,11 +2338,9 @@ class MetricTerms:
         ec1_64[:, :, 0] = 1.0
         ec2_64[:, :, 1] = 1.0
 
-        ec1 = quantity_cast_to_model_float(self.quantity_factory, ec1_64)
         self._ec1_64 = ec1_64
-        ec2 = quantity_cast_to_model_float(self.quantity_factory, ec2_64)
         self._ec2_64 = ec2_64
-        return ec1, ec2
+        return ec1_64, ec2_64
 
     def _calculate_vectors_west_cube_sphere(self):
         ew1_64 = self.quantity_factory.ones(
@@ -2356,9 +2365,7 @@ class MetricTerms:
             self._np,
         )
 
-        ew1 = quantity_cast_to_model_float(self.quantity_factory, ew1_64)
-        ew2 = quantity_cast_to_model_float(self.quantity_factory, ew2_64)
-        return ew1, ew2
+        return ew1_64, ew2_64
 
     def _calculate_vectors_west_cartesian(self):
         ew1_64 = self.quantity_factory.ones(
@@ -2376,9 +2383,7 @@ class MetricTerms:
         ew1_64[:, :, 0] = 1.0
         ew2_64[:, :, 1] = 1.0
 
-        ew1 = quantity_cast_to_model_float(self.quantity_factory, ew1_64)
-        ew2 = quantity_cast_to_model_float(self.quantity_factory, ew2_64)
-        return ew1, ew2
+        return ew1_64, ew2_64
 
     def _calculate_vectors_south_cube_sphere(self):
         es1_64 = self.quantity_factory.ones(
@@ -2401,9 +2406,7 @@ class MetricTerms:
             self._np,
         )
 
-        es1 = quantity_cast_to_model_float(self.quantity_factory, es1_64)
-        es2 = quantity_cast_to_model_float(self.quantity_factory, es2_64)
-        return es1, es2
+        return es1_64, es2_64
 
     def _calculate_vectors_edge_cube_sphere(self):
         """
@@ -2435,9 +2438,7 @@ class MetricTerms:
             np.cross(dgrid[:, 1:, :3], dgrid[:, :-1, :3])
         )
 
-        en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
-        en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
-        return en1, en2
+        return en1_64, en2_64
 
     def _calculate_vectors_edge_cartesian(self):
         """
@@ -2458,9 +2459,7 @@ class MetricTerms:
         en1_64[:, :, 1] = 1.0
         en2_64[:, :, 0] = 1.0
 
-        en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
-        en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
-        return en1, en2
+        return en1_64, en2_64
 
     def _calculate_vectors_south_cartesian(self):
         es1_64 = self.quantity_factory.ones(
@@ -2476,9 +2475,7 @@ class MetricTerms:
         es1_64[:, :, 0] = 1.0
         es2_64[:, :, 1] = 1.0
 
-        es1 = quantity_cast_to_model_float(self.quantity_factory, es1_64)
-        es2 = quantity_cast_to_model_float(self.quantity_factory, es2_64)
-        return es1, es2
+        return es1_64, es2_64
 
     def _calculate_more_trig_terms(self, cos_sg, sin_sg):
         cosa_u_64 = self.quantity_factory.ones(
@@ -3090,10 +3087,7 @@ class MetricTerms:
             self._dgrid_xyz_64, self._halo, self._tile_partitioner, self._rank, self._np
         )
 
-        ee1 = quantity_cast_to_model_float(self.quantity_factory, ee1_64)
-        ee2 = quantity_cast_to_model_float(self.quantity_factory, ee2_64)
-
-        return ee1, ee2
+        return ee1_64, ee2_64
 
     def _calculate_xy_unit_vectors_cartesian(self):
         ee1_64 = self.quantity_factory.ones(
@@ -3271,12 +3265,10 @@ class MetricTerms:
             self._agrid_64[:-1, :-1], self._np
         )
 
-        vlon = quantity_cast_to_model_float(self.quantity_factory, vlon_64)
         self._vlon_64 = vlon_64
-        vlat = quantity_cast_to_model_float(self.quantity_factory, vlat_64)
         self._vlat_64 = vlat_64
 
-        return vlon, vlat
+        return vlon_64, vlat_64
 
     def _calculate_unit_vectors_lonlat_cartesian(self):
         vlon_64 = self.quantity_factory.ones(
@@ -3541,10 +3533,10 @@ class MetricTerms:
         return edge_vect_e_2d, edge_vect_w_2d
 
     def _reduce_global_area_minmaxes(self):
-        min_area = self._np.min(self.area[3:-4, 3:-4])[()]
-        max_area = self._np.max(self.area[3:-4, 3:-4])[()]
-        min_area_c = self._np.min(self.area_c[3:-4, 3:-4])[()]
-        max_area_c = self._np.max(self.area_c[3:-4, 3:-4])[()]
+        min_area = self._np.min(self.area64[3:-4, 3:-4])[()]
+        max_area = self._np.max(self.area64[3:-4, 3:-4])[()]
+        min_area_c = self._np.min(self.area_c_64[3:-4, 3:-4])[()]
+        max_area_c = self._np.max(self.area_c_64[3:-4, 3:-4])[()]
         self._da_min = float(self._comm.comm.allreduce(min_area, ReductionOperator.MIN))
         self._da_max = float(self._comm.comm.allreduce(max_area, ReductionOperator.MAX))
         self._da_min_c = float(
