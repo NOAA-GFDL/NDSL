@@ -8,7 +8,6 @@ from typing import Any
 import dace
 from dace.frontend.python.parser import DaceProgram
 from dace.sdfg.sdfg import SDFG
-from gt4py import storage as gt_storage
 from mpi4py import MPI
 
 from ndsl import ndsl_log
@@ -21,6 +20,8 @@ from ndsl.performance.collector import (
     PerformanceCollector,
 )
 from ndsl.quantity import State
+
+from gt4py import storage as gt_storage
 
 DaceExecutables = dict[DaceProgram, "DaceExecutable"]
 DACE_EXECUTABLE_CACHE: DaceExecutables = {}

@@ -115,9 +115,12 @@ max-line-length = 88
 
 [tool.isort]
 default_section = "THIRDPARTY"
-known_third_party = "f90nml,pytest,xarray,numpy,mpi4py,gt4py,dace"
+# We have to load direct GT4Py imports after NDSL imports to ensure that
+# NDSL can set the floating-point precision in GT4Py correctly.
+known_gt4py = "gt4py"
+known_third_party = "f90nml,pytest,xarray,numpy,mpi4py,dace"
 profile = "black"
-sections = "FUTURE,STDLIB,THIRDPARTY,FIRSTPARTY,LOCALFOLDER"
+sections = "FUTURE,STDLIB,THIRDPARTY,FIRSTPARTY,GT4PY,LOCALFOLDER"
 
 [tool.mypy]
 disallow_incomplete_defs = true
