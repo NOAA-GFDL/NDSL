@@ -1,3 +1,5 @@
+from ndsl.internal.deferred_type import resolve_deferred_types
+
 # Import gt4py functions, all future references to gt4py should come through here
 from gt4py.cartesian.gtscript import (
     __INLINED,
@@ -62,8 +64,8 @@ from gt4py.cartesian.gtscript import (
     types,
 )
 
-from ndsl.internal.deferred_type import resolve_deferred_types
-
+# Patch `gtscript.function` with lazy evaluated function such that we can
+# resolve NDSL types in functions (as we do in stencils).
 function = lazy_function(before_annotation=resolve_deferred_types)
 
 __all__ = [
