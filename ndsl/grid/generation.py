@@ -79,7 +79,7 @@ def quantity_cast_to_model_float(
     quantity_factory: QuantityFactory, qty_64: Quantity
 ) -> Quantity:
     """Copy & cast from 64-bit float to model precision if need be."""
-    qty = quantity_factory.zeros(qty_64.dims, qty_64.units, dtype=Float)
+    qty = quantity_factory.ones(qty_64.dims, qty_64.units, dtype=Float)
     qty[:] = qty_64[:]
     return qty
 
@@ -198,6 +198,16 @@ class GridDefinitions:
     edge_vect_w = GridDefinition(dims=(I_DIM, J_DIM), units="")
 
 
+_NEUTRAL_VALUE_CUBE_SPHERE = Float(1.0)
+"""Cube Sphere grid initial value for all metric terms
+
+Dev NOTE: We use 1.0 avoid NaN in calculation that dips into the halo but have no impact
+    on real calculation
+"""
+_NEUTRAL_VALUE_CARTSIAN = Float(0)
+"""Cartesian grid initial value for all metric terms"""
+
+
 # TODO
 # corners use sizer + partitioner rather than GridIndexer,
 # have to refactor pyFV3 calls to corners to do this as well
@@ -222,6 +232,7 @@ class MetricTerms:
         ak: np.ndarray | None = None,
         bk: np.ndarray | None = None,
     ):
+        self._neutral_value = 0
         self._grid_type = grid_type
         self._dx_const = dx_const
         self._dy_const = dy_const
@@ -247,9 +258,10 @@ class MetricTerms:
             J_INTERFACE_DIM,
             self.LON_OR_LAT_DIM,
         ]
-        self._grid_64 = self.quantity_factory.zeros(
+        self._grid_64 = self.quantity_factory.full(
             self._grid_dims,
             "radians",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -260,9 +272,10 @@ class MetricTerms:
         self._npx = npx
         self._npy = npy
         self._npz = self.quantity_factory.sizer.get_extent(K_DIM)[0]
-        self._agrid_64 = self.quantity_factory.zeros(
+        self._agrid_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.LON_OR_LAT_DIM],
             "radians",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -296,14 +309,16 @@ class MetricTerms:
         else:
             self._ks = 0
             self._ptop = 0
-            self._ak = self.quantity_factory.zeros(
+            self._ak = self.quantity_factory.full(
                 [K_INTERFACE_DIM],
                 "Pa",
+                value=self._neutral_value,
                 dtype=Float,
             )
-            self._bk = self.quantity_factory.zeros(
+            self._bk = self.quantity_factory.full(
                 [K_INTERFACE_DIM],
                 "",
+                value=self._neutral_value,
                 dtype=Float,
             )
         self._ec1 = None
@@ -395,6 +410,7 @@ class MetricTerms:
 
         # Initialize grids and configure internal numerics
         if grid_type == 4:
+            self._neutral_value = _NEUTRAL_VALUE_CARTSIAN
             self._compute_dxdy = self._compute_dxdy_cartesian
             self._compute_dxdy_agrid = self._compute_dxdy_agrid_cartesian
             self._compute_dxdy_center = self._compute_dxdy_center_cartesian
@@ -414,6 +430,7 @@ class MetricTerms:
             )
             self._init_cartesian()
         elif grid_type < 3:
+            self._neutral_value = _NEUTRAL_VALUE_CUBE_SPHERE
             self._compute_dxdy = self._compute_dxdy_cube_sphere
             self._compute_dxdy_agrid = self._compute_dxdy_agrid_cube_sphere
             self._compute_dxdy_center = self._compute_dxdy_center_cube_sphere
@@ -1581,8 +1598,15 @@ class MetricTerms:
     def area_c(self) -> Quantity:
         """The area of each c-grid cell."""
         if self._area_c is None:
-            self._area_c = self._compute_area_c()
+            self._area_c, self._area_c_64 = self._compute_area_c()
         return self._area_c  # type: ignore[return-value]
+
+    @property
+    def area_c_64(self) -> Quantity:
+        """The area of each c-grid cell."""
+        if self._area_c is None:
+            self._area_c, self._area_c_64 = self._compute_area_c()
+        return self._area_c_64
 
     @functools.cached_property
     def _dgrid_xyz_64(self) -> Quantity:
@@ -1729,7 +1753,6 @@ class MetricTerms:
         lat_rad = self._deglat * PI / 180.0
         lon_rad = 0.0
 
-        self._grid_64[:, :, :] = self._np.nan
         slice_x, slice_y = self._tile_partitioner.subtile_slice(
             self._rank, self._grid_64.dims, (self._npx, self._npy)
         )
@@ -1760,21 +1783,24 @@ class MetricTerms:
         self._agrid_64[:, :, 1] = lat_rad
 
     def _init_dgrid(self):
-        grid_mirror_ew = self.quantity_factory.zeros(
+        grid_mirror_ew = self.quantity_factory.full(
             self._grid_dims,
             "radians",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        grid_mirror_ns = self.quantity_factory.zeros(
+        grid_mirror_ns = self.quantity_factory.full(
             self._grid_dims,
             "radians",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        grid_mirror_diag = self.quantity_factory.zeros(
+        grid_mirror_diag = self.quantity_factory.full(
             self._grid_dims,
             "radians",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -1930,9 +1956,10 @@ class MetricTerms:
         )
 
     def _compute_dxdy_cube_sphere(self):
-        dx_64 = self.quantity_factory.zeros(
+        dx_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -1944,9 +1971,10 @@ class MetricTerms:
             self._np,
             axis=0,
         )
-        dy_64 = self.quantity_factory.zeros(
+        dy_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -1980,17 +2008,19 @@ class MetricTerms:
         return dx, dy
 
     def _compute_dxdy_cartesian(self):
-        dx_64 = self.quantity_factory.zeros(
+        dx_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
         dx_64[:, :] = self._dx_const
 
-        dy_64 = self.quantity_factory.zeros(
+        dy_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2004,15 +2034,17 @@ class MetricTerms:
         return dx, dy
 
     def _compute_dxdy_agrid_cube_sphere(self):
-        dx_agrid_64 = self.quantity_factory.zeros(
+        dx_agrid_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        dy_agrid_64 = self.quantity_factory.zeros(
+        dy_agrid_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2053,17 +2085,19 @@ class MetricTerms:
         return dx_agrid, dy_agrid
 
     def _compute_dxdy_agrid_cartesian(self):
-        dx_agrid_64 = self.quantity_factory.zeros(
+        dx_agrid_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
         dx_agrid_64[:, :] = self._dx_const
 
-        dy_agrid_64 = self.quantity_factory.zeros(
+        dy_agrid_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2075,15 +2109,17 @@ class MetricTerms:
         return dx_agrid, dy_agrid
 
     def _compute_dxdy_center_cube_sphere(self):
-        dx_center_64 = self.quantity_factory.zeros(
+        dx_center_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        dy_center_64 = self.quantity_factory.zeros(
+        dy_center_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2150,17 +2186,19 @@ class MetricTerms:
         return dx_center, dy_center
 
     def _compute_dxdy_center_cartesian(self):
-        dx_center_64 = self.quantity_factory.zeros(
+        dx_center_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
         dx_center_64[:, :] = self._dx_const
 
-        dy_center_64 = self.quantity_factory.zeros(
+        dy_center_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "m",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2174,9 +2212,10 @@ class MetricTerms:
         return dx_center, dy_center
 
     def _compute_area_cube_sphere(self) -> tuple[Quantity, Quantity]:
-        area_64 = self.quantity_factory.zeros(
+        area_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "m^2",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2193,9 +2232,10 @@ class MetricTerms:
         return quantity_cast_to_model_float(self.quantity_factory, area_64), area_64
 
     def _compute_area_cartesian(self) -> tuple[Quantity, Quantity]:
-        area_64 = self.quantity_factory.zeros(
+        area_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "m^2",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2203,9 +2243,10 @@ class MetricTerms:
         return quantity_cast_to_model_float(self.quantity_factory, area_64), area_64
 
     def _compute_area_c_cube_sphere(self):
-        area_cgrid_64 = self.quantity_factory.zeros(
+        area_cgrid_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "m^2",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2244,17 +2285,24 @@ class MetricTerms:
             gridtype="B",
             direction="i",
         )
-        return quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64)
+        return (
+            quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64),
+            area_cgrid_64,
+        )
 
     def _compute_area_c_cartesian(self):
-        area_cgrid_64 = self.quantity_factory.zeros(
+        area_cgrid_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "m^2",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
         area_cgrid_64[:, :] = self._dx_const * self._dy_const
-        return quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64)
+        return (
+            quantity_cast_to_model_float(self.quantity_factory, area_cgrid_64),
+            area_cgrid_64,
+        )
 
     def _set_hybrid_pressure_coefficients(
         self,
@@ -2262,14 +2310,16 @@ class MetricTerms:
         ak_data: np.ndarray | None = None,
         bk_data: np.ndarray | None = None,
     ) -> tuple[int, int, Quantity, Quantity]:
-        ak = self.quantity_factory.zeros(
+        ak = self.quantity_factory.full(
             [K_INTERFACE_DIM],
             "Pa",
+            value=self._neutral_value,
             dtype=Float,
         )
-        bk = self.quantity_factory.zeros(
+        bk = self.quantity_factory.full(
             [K_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=Float,
         )
         pressure_coefficients = eta.set_hybrid_pressure_coefficients(
@@ -2285,20 +2335,20 @@ class MetricTerms:
         return ks, ptop, ak, bk
 
     def _calculate_center_vectors_cube_sphere(self):
-        ec1_64 = self.quantity_factory.zeros(
+        ec1_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ec2_64 = self.quantity_factory.zeros(
+        ec2_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ec1_64[:] = self._np.nan
-        ec2_64[:] = self._np.nan
         ec1_64[:-1, :-1, :3], ec2_64[:-1, :-1, :3] = get_center_vector(
             self._dgrid_xyz_64,
             self._grid_type,
@@ -2308,49 +2358,47 @@ class MetricTerms:
             self._np,
         )
 
-        ec1 = quantity_cast_to_model_float(self.quantity_factory, ec1_64)
         self._ec1_64 = ec1_64
-        ec2 = quantity_cast_to_model_float(self.quantity_factory, ec2_64)
         self._ec2_64 = ec2_64
-        return ec1, ec2
+        return ec1_64, ec2_64
 
     def _calculate_center_vectors_cartesian(self):
-        ec1_64 = self.quantity_factory.zeros(
+        ec1_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ec2_64 = self.quantity_factory.zeros(
+        ec2_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
         ec1_64[:, :, 0] = 1.0
         ec2_64[:, :, 1] = 1.0
 
-        ec1 = quantity_cast_to_model_float(self.quantity_factory, ec1_64)
         self._ec1_64 = ec1_64
-        ec2 = quantity_cast_to_model_float(self.quantity_factory, ec2_64)
         self._ec2_64 = ec2_64
-        return ec1, ec2
+        return ec1_64, ec2_64
 
     def _calculate_vectors_west_cube_sphere(self):
-        ew1_64 = self.quantity_factory.zeros(
+        ew1_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ew2_64 = self.quantity_factory.zeros(
+        ew2_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ew1_64[:] = self._np.nan
-        ew2_64[:] = self._np.nan
         ew1_64[1:-1, :-1, :3], ew2_64[1:-1, :-1, :3] = calc_unit_vector_west(
             self._dgrid_xyz_64,
             self._agrid_xyz_64,
@@ -2361,43 +2409,41 @@ class MetricTerms:
             self._np,
         )
 
-        ew1 = quantity_cast_to_model_float(self.quantity_factory, ew1_64)
-        ew2 = quantity_cast_to_model_float(self.quantity_factory, ew2_64)
-        return ew1, ew2
+        return ew1_64, ew2_64
 
     def _calculate_vectors_west_cartesian(self):
-        ew1_64 = self.quantity_factory.zeros(
+        ew1_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ew2_64 = self.quantity_factory.zeros(
+        ew2_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
         ew1_64[:, :, 0] = 1.0
         ew2_64[:, :, 1] = 1.0
 
-        ew1 = quantity_cast_to_model_float(self.quantity_factory, ew1_64)
-        ew2 = quantity_cast_to_model_float(self.quantity_factory, ew2_64)
-        return ew1, ew2
+        return ew1_64, ew2_64
 
     def _calculate_vectors_south_cube_sphere(self):
-        es1_64 = self.quantity_factory.zeros(
+        es1_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        es2_64 = self.quantity_factory.zeros(
+        es2_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        es1_64[:] = self._np.nan
-        es2_64[:] = self._np.nan
         es1_64[:-1, 1:-1, :3], es2_64[:-1, 1:-1, :3] = calc_unit_vector_south(
             self._dgrid_xyz_64,
             self._agrid_xyz_64,
@@ -2408,9 +2454,7 @@ class MetricTerms:
             self._np,
         )
 
-        es1 = quantity_cast_to_model_float(self.quantity_factory, es1_64)
-        es2 = quantity_cast_to_model_float(self.quantity_factory, es2_64)
-        return es1, es2
+        return es1_64, es2_64
 
     def _calculate_vectors_edge_cube_sphere(self):
         """
@@ -2423,15 +2467,17 @@ class MetricTerms:
         """
         dgrid = self._dgrid_xyz_64[:]
 
-        en1_64 = self.quantity_factory.zeros(
+        en1_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        en2_64 = self.quantity_factory.zeros(
+        en2_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2442,9 +2488,7 @@ class MetricTerms:
             np.cross(dgrid[:, 1:, :3], dgrid[:, :-1, :3])
         )
 
-        en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
-        en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
-        return en1, en2
+        return en1_64, en2_64
 
     def _calculate_vectors_edge_cartesian(self):
         """
@@ -2452,105 +2496,116 @@ class MetricTerms:
         so the edge normals are the cartesian unit vectors (consistent with
         the cartesian ec1/ec2 choice).
         """
-        en1_64 = self.quantity_factory.zeros(
+        en1_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        en2_64 = self.quantity_factory.zeros(
+        en2_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
         en1_64[:, :, 1] = 1.0
         en2_64[:, :, 0] = 1.0
 
-        en1 = quantity_cast_to_model_float(self.quantity_factory, en1_64)
-        en2 = quantity_cast_to_model_float(self.quantity_factory, en2_64)
-        return en1, en2
+        return en1_64, en2_64
 
     def _calculate_vectors_south_cartesian(self):
-        es1_64 = self.quantity_factory.zeros(
+        es1_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        es2_64 = self.quantity_factory.zeros(
+        es2_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
         es1_64[:, :, 0] = 1.0
         es2_64[:, :, 1] = 1.0
 
-        es1 = quantity_cast_to_model_float(self.quantity_factory, es1_64)
-        es2 = quantity_cast_to_model_float(self.quantity_factory, es2_64)
-        return es1, es2
+        return es1_64, es2_64
 
     def _calculate_more_trig_terms(self, cos_sg, sin_sg):
-        cosa_u_64 = self.quantity_factory.zeros(
+        cosa_u_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_v_64 = self.quantity_factory.zeros(
+        cosa_v_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_s_64 = self.quantity_factory.zeros(
+        cosa_s_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_u_64 = self.quantity_factory.zeros(
+        sina_u_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_v_64 = self.quantity_factory.zeros(
+        sina_v_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_u_64 = self.quantity_factory.zeros(
+        rsin_u_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_v_64 = self.quantity_factory.zeros(
+        rsin_v_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsina_64 = self.quantity_factory.zeros(
+        rsina_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin2_64 = self.quantity_factory.zeros(
+        rsin2_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_64 = self.quantity_factory.zeros(
+        cosa_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_64 = self.quantity_factory.zeros(
+        sina_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2590,69 +2645,80 @@ class MetricTerms:
         )
 
     def _init_cell_trigonometry_cube_sphere(self):
-        cosa_u_64 = self.quantity_factory.zeros(
+        cosa_u_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_v_64 = self.quantity_factory.zeros(
+        cosa_v_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_s_64 = self.quantity_factory.zeros(
+        cosa_s_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_u_64 = self.quantity_factory.zeros(
+        sina_u_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_v_64 = self.quantity_factory.zeros(
+        sina_v_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_u_64 = self.quantity_factory.zeros(
+        rsin_u_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_v_64 = self.quantity_factory.zeros(
+        rsin_v_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsina_64 = self.quantity_factory.zeros(
+        rsina_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin2_64 = self.quantity_factory.zeros(
+        rsin2_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_64 = self.quantity_factory.zeros(
+        cosa_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_64 = self.quantity_factory.zeros(
+        sina_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2708,16 +2774,18 @@ class MetricTerms:
 
         supergrid_trig = {}
         for i in range(1, 10):
-            supergrid_trig[f"cos_sg{i}"] = self.quantity_factory.zeros(
+            supergrid_trig[f"cos_sg{i}"] = self.quantity_factory.full(
                 [I_DIM, J_DIM],
                 "",
+                value=self._neutral_value,
                 dtype=np.float64,
                 allow_mismatch_float_precision=True,
             )
             supergrid_trig[f"cos_sg{i}"][:-1, :-1] = cos_sg[:, :, i - 1]
-            supergrid_trig[f"sin_sg{i}"] = self.quantity_factory.zeros(
+            supergrid_trig[f"sin_sg{i}"] = self.quantity_factory.full(
                 [I_DIM, J_DIM],
                 "",
+                value=self._neutral_value,
                 dtype=np.float64,
                 allow_mismatch_float_precision=True,
             )
@@ -2925,37 +2993,37 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_u_64 = self.quantity_factory.zeros(
+        sina_u_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_DIM],
             "",
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_v_64 = self.quantity_factory.zeros(
+        sina_v_64 = self.quantity_factory.ones(
             [I_DIM, J_INTERFACE_DIM],
             "",
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_u_64 = self.quantity_factory.zeros(
+        rsin_u_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_DIM],
             "",
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_v_64 = self.quantity_factory.zeros(
+        rsin_v_64 = self.quantity_factory.ones(
             [I_DIM, J_INTERFACE_DIM],
             "",
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsina_64 = self.quantity_factory.zeros(
+        rsina_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin2_64 = self.quantity_factory.zeros(
+        rsin2_64 = self.quantity_factory.ones(
             [I_DIM, J_DIM],
             "",
             dtype=np.float64,
@@ -2967,7 +3035,7 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_64 = self.quantity_factory.zeros(
+        sina_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
             dtype=np.float64,
@@ -3036,15 +3104,17 @@ class MetricTerms:
         self._rsin2 = quantity_cast_to_model_float(self.quantity_factory, rsin2_64)
 
     def _calculate_latlon_momentum_correction_cube_sphere(self):
-        l2c_v_64 = self.quantity_factory.zeros(
+        l2c_v_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=Float,
             allow_mismatch_float_precision=True,
         )
-        l2c_u_64 = self.quantity_factory.zeros(
+        l2c_u_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=Float,
             allow_mismatch_float_precision=True,
         )
@@ -3059,20 +3129,20 @@ class MetricTerms:
         return l2c_v, l2c_u
 
     def _calculate_latlon_momentum_correction_cartesian(self):
-        l2c_v_64 = self.quantity_factory.zeros(
+        l2c_v_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=Float,
             allow_mismatch_float_precision=True,
         )
-        l2c_u_64 = self.quantity_factory.zeros(
+        l2c_u_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=Float,
             allow_mismatch_float_precision=True,
         )
-        l2c_v_64[:] = self._np.nan
-        l2c_u_64[:] = self._np.nan
 
         l2c_v = quantity_cast_to_model_float(self.quantity_factory, l2c_v_64)
         l2c_u = quantity_cast_to_model_float(self.quantity_factory, l2c_u_64)
@@ -3080,20 +3150,20 @@ class MetricTerms:
         return l2c_v, l2c_u
 
     def _calculate_xy_unit_vectors_cube_sphere(self):
-        ee1_64 = self.quantity_factory.zeros(
+        ee1_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ee2_64 = self.quantity_factory.zeros(
+        ee2_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ee1_64[:] = self._np.nan
-        ee2_64[:] = self._np.nan
         (
             ee1_64[self._halo : -self._halo, self._halo : -self._halo, :],
             ee2_64[self._halo : -self._halo, self._halo : -self._halo, :],
@@ -3101,26 +3171,23 @@ class MetricTerms:
             self._dgrid_xyz_64, self._halo, self._tile_partitioner, self._rank, self._np
         )
 
-        ee1 = quantity_cast_to_model_float(self.quantity_factory, ee1_64)
-        ee2 = quantity_cast_to_model_float(self.quantity_factory, ee2_64)
-
-        return ee1, ee2
+        return ee1_64, ee2_64
 
     def _calculate_xy_unit_vectors_cartesian(self):
-        ee1_64 = self.quantity_factory.zeros(
+        ee1_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ee2_64 = self.quantity_factory.zeros(
+        ee2_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_INTERFACE_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ee1_64[:] = self._np.nan
-        ee2_64[:] = self._np.nan
 
         ee1 = quantity_cast_to_model_float(self.quantity_factory, ee1_64)
         ee2 = quantity_cast_to_model_float(self.quantity_factory, ee2_64)
@@ -3128,27 +3195,31 @@ class MetricTerms:
         return ee1, ee2
 
     def _calculate_divg_del6(self):
-        del6_u_64 = self.quantity_factory.zeros(
+        del6_u_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        del6_v_64 = self.quantity_factory.zeros(
+        del6_v_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        divg_u_64 = self.quantity_factory.zeros(
+        divg_u_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        divg_v_64 = self.quantity_factory.zeros(
+        divg_v_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3206,27 +3277,31 @@ class MetricTerms:
         As _calculate_divg_del6 but updates self.divg and self.del6 attributes
         in-place without the halo updates. For use only in validation tests.
         """
-        del6_u_64 = self.quantity_factory.zeros(
+        del6_u_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        del6_v_64 = self.quantity_factory.zeros(
+        del6_v_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        divg_u_64 = self.quantity_factory.zeros(
+        divg_u_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        divg_v_64 = self.quantity_factory.zeros(
+        divg_v_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3267,15 +3342,17 @@ class MetricTerms:
         self._del6_u = quantity_cast_to_model_float(self.quantity_factory, del6_u_64)
 
     def _calculate_unit_vectors_lonlat_cube_sphere(self):
-        vlon_64 = self.quantity_factory.zeros(
+        vlon_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        vlat_64 = self.quantity_factory.zeros(
+        vlat_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3284,28 +3361,26 @@ class MetricTerms:
             self._agrid_64[:-1, :-1], self._np
         )
 
-        vlon = quantity_cast_to_model_float(self.quantity_factory, vlon_64)
         self._vlon_64 = vlon_64
-        vlat = quantity_cast_to_model_float(self.quantity_factory, vlat_64)
         self._vlat_64 = vlat_64
 
-        return vlon, vlat
+        return vlon_64, vlat_64
 
     def _calculate_unit_vectors_lonlat_cartesian(self):
-        vlon_64 = self.quantity_factory.zeros(
+        vlon_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        vlat_64 = self.quantity_factory.zeros(
+        vlat_64 = self.quantity_factory.full(
             [I_DIM, J_DIM, self.CARTESIAN_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        vlon_64[:] = self._np.nan
-        vlat_64[:] = self._np.nan
 
         vlon = quantity_cast_to_model_float(self.quantity_factory, vlon_64)
         self._vlon_64 = vlon_64
@@ -3315,27 +3390,31 @@ class MetricTerms:
         return vlon, vlat
 
     def _calculate_grid_z(self):
-        z11_64 = self.quantity_factory.zeros(
+        z11_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        z12_64 = self.quantity_factory.zeros(
+        z12_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        z21_64 = self.quantity_factory.zeros(
+        z21_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        z22_64 = self.quantity_factory.zeros(
+        z22_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3370,27 +3449,31 @@ class MetricTerms:
         return z11, z12, z21, z22
 
     def _calculate_grid_a(self):
-        a11_64 = self.quantity_factory.zeros(
+        a11_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        a12_64 = self.quantity_factory.zeros(
+        a12_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        a21_64 = self.quantity_factory.zeros(
+        a21_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        a22_64 = self.quantity_factory.zeros(
+        a22_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3422,27 +3505,31 @@ class MetricTerms:
 
     def _calculate_edge_factors(self):
         nhalo = self._halo
-        edge_s_64 = self.quantity_factory.zeros(
+        edge_s_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_n_64 = self.quantity_factory.zeros(
+        edge_n_64 = self.quantity_factory.full(
             [I_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_e_64 = self.quantity_factory.zeros(
+        edge_e_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_w_64 = self.quantity_factory.zeros(
+        edge_w_64 = self.quantity_factory.full(
             [I_DIM, J_INTERFACE_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3470,27 +3557,31 @@ class MetricTerms:
         )
 
     def _calculate_edge_a2c_vect_factors(self):
-        edge_vect_s_64 = self.quantity_factory.zeros(
+        edge_vect_s_64 = self.quantity_factory.full(
             [I_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_vect_n_64 = self.quantity_factory.zeros(
+        edge_vect_n_64 = self.quantity_factory.full(
             [I_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_vect_e_64 = self.quantity_factory.zeros(
+        edge_vect_e_64 = self.quantity_factory.full(
             [J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_vect_w_64 = self.quantity_factory.zeros(
+        edge_vect_w_64 = self.quantity_factory.full(
             [J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3525,15 +3616,17 @@ class MetricTerms:
         return edge_vect_w, edge_vect_e, edge_vect_s, edge_vect_n
 
     def _calculate_2d_edge_a2c_vect_factors(self):
-        edge_vect_e_2d_64 = self.quantity_factory.zeros(
+        edge_vect_e_2d_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        edge_vect_w_2d_64 = self.quantity_factory.zeros(
+        edge_vect_w_2d_64 = self.quantity_factory.full(
             [I_DIM, J_DIM],
             "",
+            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -3556,10 +3649,10 @@ class MetricTerms:
         return edge_vect_e_2d, edge_vect_w_2d
 
     def _reduce_global_area_minmaxes(self):
-        min_area = self._np.min(self.area[3:-4, 3:-4])[()]
-        max_area = self._np.max(self.area[3:-4, 3:-4])[()]
-        min_area_c = self._np.min(self.area_c[3:-4, 3:-4])[()]
-        max_area_c = self._np.max(self.area_c[3:-4, 3:-4])[()]
+        min_area = self._np.min(self.area64[3:-4, 3:-4])[()]
+        max_area = self._np.max(self.area64[3:-4, 3:-4])[()]
+        min_area_c = self._np.min(self.area_c_64[3:-4, 3:-4])[()]
+        max_area_c = self._np.max(self.area_c_64[3:-4, 3:-4])[()]
         self._da_min = float(self._comm.comm.allreduce(min_area, ReductionOperator.MIN))
         self._da_max = float(self._comm.comm.allreduce(max_area, ReductionOperator.MAX))
         self._da_min_c = float(

@@ -6,12 +6,12 @@ from typing import Any
 import dace
 import numpy as np
 from dace.transformation.helpers import get_parent_map
-from gt4py.cartesian.gtscript import PARALLEL, computation, interval
 
 import ndsl.xumpy as xp
 from ndsl import ndsl_log
 from ndsl.config import Backend
 from ndsl.dsl.dace.dace_config import DaceConfig
+from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.stencil import CompilationConfig, FrozenStencil, StencilConfig
 from ndsl.dsl.typing import Float, FloatField
 from ndsl.optional_imports import cupy as cp

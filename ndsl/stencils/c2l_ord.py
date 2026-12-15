@@ -1,8 +1,9 @@
 from typing import Any
 
-from ndsl import NDSLRuntime, QuantityFactory, StencilFactory, WrappedHaloUpdater
+from ndsl import NDSLRuntime, QuantityFactory, StencilFactory
 from ndsl.comm.communicator import Communicator
 from ndsl.constants import I_DIM, I_INTERFACE_DIM, J_DIM, J_INTERFACE_DIM, K_DIM
+from ndsl.dsl.dace.wrapped_halo_exchange import WrappedHaloUpdater
 from ndsl.dsl.gt4py import (
     __INLINED,
     PARALLEL,

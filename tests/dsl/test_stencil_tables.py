@@ -1,4 +1,3 @@
-import gt4py.storage as gt_storage
 import numpy as np
 
 from ndsl import (
@@ -15,6 +14,8 @@ from ndsl.config import Backend
 from ndsl.dsl.gt4py import FORWARD, PARALLEL, Field, GlobalTable, computation, interval
 from ndsl.dsl.stencil import CompareToNumpyStencil
 from tests.dsl import utils
+
+import gt4py.storage as gt_storage
 
 
 def _stencil(inp: GlobalTable[np.int32, (5,)], out: Field[np.float64]) -> None:
