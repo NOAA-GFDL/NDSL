@@ -2863,24 +2863,21 @@ class MetricTerms:
         self._sina = quantity_cast_to_model_float(self.quantity_factory, sina_64)
 
     def _init_cell_trigonometry_cartesian(self):
-        cosa_u_64 = self.quantity_factory.full(
+        cosa_u_64 = self.quantity_factory.zeros(
             [I_INTERFACE_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_v_64 = self.quantity_factory.full(
+        cosa_v_64 = self.quantity_factory.zeros(
             [I_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_s_64 = self.quantity_factory.full(
+        cosa_s_64 = self.quantity_factory.zeros(
             [I_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
@@ -2920,7 +2917,7 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_64 = self.quantity_factory.ones(
+        cosa_64 = self.quantity_factory.zeros(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
             dtype=np.float64,
@@ -2947,7 +2944,7 @@ class MetricTerms:
             )
             if i == 5:
                 self._sin_sg5_64 = sin_sg
-            cos_sg = self.quantity_factory.ones(
+            cos_sg = self.quantity_factory.zeros(
                 [I_DIM, J_DIM],
                 "",
                 dtype=np.float64,
@@ -2978,80 +2975,69 @@ class MetricTerms:
         As _calculate_derived_trig_terms_for_testing but updates trig attributes
         in-place without the halo updates. For use only in validation tests.
         """
-        cosa_u_64 = self.quantity_factory.full(
+        cosa_u_64 = self.quantity_factory.zeros(
             [I_INTERFACE_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_v_64 = self.quantity_factory.full(
+        cosa_v_64 = self.quantity_factory.zeros(
             [I_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_s_64 = self.quantity_factory.full(
+        cosa_s_64 = self.quantity_factory.zeros(
             [I_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_u_64 = self.quantity_factory.full(
+        sina_u_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_v_64 = self.quantity_factory.full(
+        sina_v_64 = self.quantity_factory.ones(
             [I_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_u_64 = self.quantity_factory.full(
+        rsin_u_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_v_64 = self.quantity_factory.full(
+        rsin_v_64 = self.quantity_factory.ones(
             [I_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsina_64 = self.quantity_factory.full(
+        rsina_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin2_64 = self.quantity_factory.full(
+        rsin2_64 = self.quantity_factory.ones(
             [I_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_64 = self.quantity_factory.full(
+        cosa_64 = self.quantity_factory.zeros(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_64 = self.quantity_factory.full(
+        sina_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
