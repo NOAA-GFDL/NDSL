@@ -232,9 +232,7 @@ class MetricTerms:
         ak: np.ndarray | None = None,
         bk: np.ndarray | None = None,
     ):
-        self._neutral_value = (
-            _NEUTRAL_VALUE_CUBE_SPHERE if grid_type < 0 else _NEUTRAL_VALUE_CARTSIAN
-        )
+        self._neutral_value = 0
         self._grid_type = grid_type
         self._dx_const = dx_const
         self._dy_const = dy_const
@@ -412,6 +410,7 @@ class MetricTerms:
 
         # Initialize grids and configure internal numerics
         if grid_type == 4:
+            self._neutral_value = _NEUTRAL_VALUE_CARTSIAN
             self._compute_dxdy = self._compute_dxdy_cartesian
             self._compute_dxdy_agrid = self._compute_dxdy_agrid_cartesian
             self._compute_dxdy_center = self._compute_dxdy_center_cartesian
@@ -431,6 +430,7 @@ class MetricTerms:
             )
             self._init_cartesian()
         elif grid_type < 3:
+            self._neutral_value = _NEUTRAL_VALUE_CUBE_SPHERE
             self._compute_dxdy = self._compute_dxdy_cube_sphere
             self._compute_dxdy_agrid = self._compute_dxdy_agrid_cube_sphere
             self._compute_dxdy_center = self._compute_dxdy_center_cube_sphere
@@ -2377,8 +2377,6 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ec1_64[:, :, 0] = 1.0
-        ec2_64[:, :, 1] = 1.0
 
         self._ec1_64 = ec1_64
         self._ec2_64 = ec2_64
@@ -2426,8 +2424,6 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        ew1_64[:, :, 0] = 1.0
-        ew2_64[:, :, 1] = 1.0
 
         return ew1_64, ew2_64
 
@@ -2508,8 +2504,6 @@ class MetricTerms:
             value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        en1_64[:, :, 1] = 1.0
-        en2_64[:, :, 0] = 1.0
 
         return en1_64, en2_64
 
@@ -2526,8 +2520,6 @@ class MetricTerms:
             value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        es1_64[:, :, 0] = 1.0
-        es2_64[:, :, 1] = 1.0
 
         return es1_64, es2_64
 
@@ -2884,68 +2876,59 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_u_64 = self.quantity_factory.full(
+        sina_u_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_v_64 = self.quantity_factory.full(
+        sina_v_64 = self.quantity_factory.ones(
             [I_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_u_64 = self.quantity_factory.full(
+        rsin_u_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin_v_64 = self.quantity_factory.full(
+        rsin_v_64 = self.quantity_factory.ones(
             [I_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsina_64 = self.quantity_factory.full(
+        rsina_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        rsin2_64 = self.quantity_factory.full(
+        rsin2_64 = self.quantity_factory.ones(
             [I_DIM, J_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        cosa_64 = self.quantity_factory.full(
+        cosa_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
-        sina_64 = self.quantity_factory.full(
+        sina_64 = self.quantity_factory.ones(
             [I_INTERFACE_DIM, J_INTERFACE_DIM],
             "",
-            value=self._neutral_value,
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
 
         for i in range(1, 10):
-            sin_sg = self.quantity_factory.full(
+            sin_sg = self.quantity_factory.ones(
                 [I_DIM, J_DIM],
                 "",
-                value=self._neutral_value,
                 dtype=np.float64,
                 allow_mismatch_float_precision=True,
             )
@@ -2956,10 +2939,9 @@ class MetricTerms:
             )
             if i == 5:
                 self._sin_sg5_64 = sin_sg
-            cos_sg = self.quantity_factory.full(
+            cos_sg = self.quantity_factory.ones(
                 [I_DIM, J_DIM],
                 "",
-                value=self._neutral_value,
                 dtype=np.float64,
                 allow_mismatch_float_precision=True,
             )
