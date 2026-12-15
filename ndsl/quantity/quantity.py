@@ -8,8 +8,6 @@ from typing import Any, cast
 import dace
 import numpy as np
 import xarray as xr
-from gt4py import storage as gt_storage
-from gt4py.cartesian import backend as gt_backend
 
 import ndsl.constants as constants
 from ndsl.comm.mpi import MPI
@@ -18,6 +16,9 @@ from ndsl.dsl.typing import Float, is_float
 from ndsl.optional_imports import cupy
 from ndsl.quantity.bounds import BoundedArrayView
 from ndsl.quantity.metadata import QuantityHaloSpec, QuantityMetadata
+
+from gt4py import storage as gt_storage
+from gt4py.cartesian import backend as gt_backend
 
 if cupy is None:
     import numpy as cupy

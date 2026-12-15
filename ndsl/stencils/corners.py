@@ -1,10 +1,8 @@
 from typing import Literal, TypeAlias, no_type_check
 
-from gt4py.cartesian import gtscript
-from gt4py.cartesian.gtscript import PARALLEL, computation, horizontal, interval, region
-
 from ndsl import NDSLRuntime, StencilFactory
 from ndsl.constants import I_INTERFACE_DIM, J_INTERFACE_DIM, K_INTERFACE_DIM
+from ndsl.dsl.gt4py import PARALLEL, computation, function, horizontal, interval, region
 from ndsl.dsl.stencil import GridIndexing
 from ndsl.dsl.typing import FloatField
 
@@ -24,7 +22,7 @@ def kslice_from_inputs(
 
 
 @no_type_check
-@gtscript.function
+@function
 def fill_corners_2cells_mult_x(
     q,
     q_corner,
@@ -76,7 +74,7 @@ def fill_corners_2cells_y_stencil(q_out: FloatField, q_in: FloatField) -> None:
 
 
 @no_type_check
-@gtscript.function
+@function
 def fill_corners_2cells_x(q):
     """
     Fills cell quantity q in x-dir.
@@ -85,7 +83,7 @@ def fill_corners_2cells_x(q):
 
 
 @no_type_check
-@gtscript.function
+@function
 def fill_corners_3cells_mult_x(
     q,
     q_corner,
@@ -121,7 +119,7 @@ def fill_corners_3cells_mult_x(
 
 
 @no_type_check
-@gtscript.function
+@function
 def fill_corners_2cells_mult_y(
     q,
     q_corner,
@@ -163,7 +161,7 @@ def fill_corners_2cells_mult_y(
 
 
 @no_type_check
-@gtscript.function
+@function
 def fill_corners_2cells_y(q):
     """
     Fills cell quantity q in y-dir.
@@ -172,7 +170,7 @@ def fill_corners_2cells_y(q):
 
 
 @no_type_check
-@gtscript.function
+@function
 def fill_corners_3cells_mult_y(
     q,
     q_corner,
