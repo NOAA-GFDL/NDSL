@@ -1,11 +1,5 @@
 import unittest.mock
 
-# will need to update this import when gt4py is updated
-from gt4py.cartesian.gtc.passes.oir_optimizations.horizontal_execution_merging import (
-    HorizontalExecutionMerging,
-)
-from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline
-
 from ndsl import (
     CompilationConfig,
     DaceConfig,
@@ -17,6 +11,12 @@ from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.typing import FloatField
+
+# will need to update this import when gt4py is updated
+from gt4py.cartesian.gtc.passes.oir_optimizations.horizontal_execution_merging import (
+    HorizontalExecutionMerging,
+)
+from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline
 
 
 def stencil_definition(a: FloatField):
