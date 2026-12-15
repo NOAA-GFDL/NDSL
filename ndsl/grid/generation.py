@@ -2526,8 +2526,8 @@ class MetricTerms:
             value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
-        es1_64[:, :, 1] = 1.0
-        es2_64[:, :, 0] = 1.0
+        es1_64[:, :, 0] = 1.0
+        es2_64[:, :, 1] = 1.0
 
         return es1_64, es2_64
 
