@@ -2377,6 +2377,8 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
+        ec1_64[:, :, 0] = 1.0
+        ec2_64[:, :, 1] = 1.0
 
         self._ec1_64 = ec1_64
         self._ec2_64 = ec2_64
@@ -2424,6 +2426,8 @@ class MetricTerms:
             dtype=np.float64,
             allow_mismatch_float_precision=True,
         )
+        ew1_64[:, :, 0] = 1.0
+        ew2_64[:, :, 1] = 1.0
 
         return ew1_64, ew2_64
 
@@ -2504,6 +2508,8 @@ class MetricTerms:
             value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
+        en1_64[:, :, 1] = 1.0
+        en2_64[:, :, 0] = 1.0
 
         return en1_64, en2_64
 
@@ -2520,6 +2526,8 @@ class MetricTerms:
             value=self._neutral_value,
             allow_mismatch_float_precision=True,
         )
+        es1_64[:, :, 1] = 1.0
+        es2_64[:, :, 0] = 1.0
 
         return es1_64, es2_64
 
