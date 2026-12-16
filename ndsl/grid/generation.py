@@ -23,7 +23,7 @@ from ndsl.constants import (
 )
 from ndsl.dsl.gt4py_utils import asarray
 from ndsl.dsl.stencil import GridIndexing
-from ndsl.dsl.typing import Float
+from ndsl.dsl.typing import Float, Float64
 from ndsl.grid import eta
 from ndsl.grid.geometry import (
     calc_unit_vector_south,
@@ -1533,7 +1533,7 @@ class MetricTerms:
         return self._edge_vect_n  # type: ignore[return-value]
 
     @property
-    def da_min(self) -> float:
+    def da_min(self) -> Float64:
         """
         The minimum agrid cell area across all ranks.
 
@@ -1542,7 +1542,7 @@ class MetricTerms:
         """
         if self._da_min is None:
             self._reduce_global_area_minmaxes()
-        return self._da_min  # type: ignore[return-value]
+        return self._da_min
 
     @property
     def da_max(self) -> float:
@@ -1557,7 +1557,7 @@ class MetricTerms:
         return self._da_max  # type: ignore[return-value]
 
     @property
-    def da_min_c(self) -> float:
+    def da_min_c(self) -> Float64:
         """
         The minimum cgrid cell area across all ranks.
 
@@ -1566,7 +1566,7 @@ class MetricTerms:
         """
         if self._da_min_c is None:
             self._reduce_global_area_minmaxes()
-        return self._da_min_c  # type: ignore[return-value]
+        return self._da_min_c
 
     @property
     def da_max_c(self) -> float:
@@ -3653,9 +3653,11 @@ class MetricTerms:
         max_area = self._np.max(self.area64[3:-4, 3:-4])[()]
         min_area_c = self._np.min(self.area_c_64[3:-4, 3:-4])[()]
         max_area_c = self._np.max(self.area_c_64[3:-4, 3:-4])[()]
-        self._da_min = float(self._comm.comm.allreduce(min_area, ReductionOperator.MIN))
+        self._da_min = Float64(
+            self._comm.comm.allreduce(min_area, ReductionOperator.MIN)
+        )
         self._da_max = float(self._comm.comm.allreduce(max_area, ReductionOperator.MAX))
-        self._da_min_c = float(
+        self._da_min_c = Float64(
             self._comm.comm.allreduce(min_area_c, ReductionOperator.MIN)
         )
         self._da_max_c = float(
