@@ -68,12 +68,15 @@ class CatcherConfig:
             nan: False
             inf: True
             custom:
-                # One-argument catch: run on each listed field independently (delp or u)
+                # One-argument catcher: catch bad values in `delp`
+                - fields: [delp]
+                  catch: my_module.bad_value
+                # One-argument catcher: catch bad values in `delp`, then catch bad values in `u`
                 - fields: [delp, u]
-                catch: my_module.bad_value
-                # Two-argument catch: run on the strict combination (delp and u)
+                  catch: my_module.bad_value
+                # Two-argument catcher: catch bad values in the strict combination of `delp` and `u`
                 - fields: [delp, u]
-                catch: my_module.catch_bad_delp_and_u_combination
+                  catch: my_module.catch_bad_delp_and_u_combination
     """
 
     nan: bool = False
