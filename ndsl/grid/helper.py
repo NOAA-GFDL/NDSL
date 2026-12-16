@@ -13,7 +13,7 @@ from ndsl.constants import K_DIM, K_INTERFACE_DIM
 # TODO: if we can remove translate tests in favor of checkpointer tests,
 # we can remove this "disallowed" import (ndsl.util does not depend on ndsl.dsl)
 from ndsl.dsl.gt4py_utils import split_cartesian_into_storages
-from ndsl.dsl.typing import Float
+from ndsl.dsl.typing import Float, Float64
 from ndsl.grid.generation import MetricTerms
 from ndsl.initialization.allocator import QuantityFactory
 from ndsl.quantity import Quantity
@@ -29,8 +29,8 @@ class DampingCoefficients:
     divg_v: Quantity
     del6_u: Quantity
     del6_v: Quantity
-    da_min: float
-    da_min_c: float
+    da_min: Float64
+    da_min_c: Float64
 
     @classmethod
     def new_from_metric_terms(cls, metric_terms: MetricTerms):
