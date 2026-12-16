@@ -174,7 +174,7 @@ class ControlConfig:
     def can_run(self, rank: int) -> bool:
         """Whether the debugger may run on the given rank: the rank restriction
         must pass and the `save_from` threshold must have been reached."""
-        if self.execute_only_on_rank < 0 or self.execute_only_on_rank != rank:
+        if self.execute_only_on_rank >= 0 and self.execute_only_on_rank != rank:
             return False
         return self.save_from.can_run()
 
