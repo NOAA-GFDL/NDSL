@@ -1542,7 +1542,7 @@ class MetricTerms:
         """
         if self._da_min is None:
             self._reduce_global_area_minmaxes()
-        return self._da_min  # type: ignore[return-value]
+        return self._da_min
 
     @property
     def da_max(self) -> float:
@@ -1566,7 +1566,7 @@ class MetricTerms:
         """
         if self._da_min_c is None:
             self._reduce_global_area_minmaxes()
-        return self._da_min_c  # type: ignore[return-value]
+        return self._da_min_c
 
     @property
     def da_max_c(self) -> float:
