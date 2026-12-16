@@ -238,7 +238,7 @@ def test_catcher_reports_tasklet_inputs() -> None:
     assert "scalar_float=%g" in code
     assert "flag_int" not in code
     # The check tasklet's label is hardcoded in the feedback.
-    assert "tasklet=nan_check_0" in code
+    assert "tasklet=catch_nan_0" in code
 
 
 # ---------------------------------------------------------------------------
