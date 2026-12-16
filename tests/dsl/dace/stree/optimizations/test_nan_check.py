@@ -18,8 +18,6 @@ from ndsl.dsl.typing import Float, FloatField
 from tests.dsl.dace.stree import StreePipeline
 from tests.dsl.dace.stree.optimizations import Factories
 
-_REPO_ROOT = Path(__file__).resolve().parents[5]
-
 
 def _float_array(shape: tuple[int, ...]) -> dace.data.Array:
     return dace.data.Array(dtype=dace.float64, shape=shape, transient=True)
@@ -90,8 +88,7 @@ def test_no_output_no_check() -> None:
 
     add_nan_checks(stree)
 
-    assert len(stree.children) == 1
-    assert stree.children[0] is tasklet
+    assert stree.children == [tasklet]
 
 
 def test_non_float_output_skipped() -> None:
@@ -102,7 +99,7 @@ def test_non_float_output_skipped() -> None:
 
     add_nan_checks(stree)
 
-    assert len(stree.children) == 1
+    assert stree.children == [tasklet]
 
 
 def test_multiple_float_outputs_all_checked() -> None:
@@ -288,6 +285,11 @@ class NaNCheckCode:
         self._scale_stencil(in_field, nan_scalar, out_nan)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def project_root(request: pytest.FixtureRequest) -> Path:
+    return request.config.rootpath
+
+
 class TestNaNCheckEndToEnd:
     @pytest.fixture(params=["orch:dace:cpu:IJK"])
     def factories(self, request: pytest.FixtureRequest) -> Factories:
@@ -309,7 +311,7 @@ class TestNaNCheckEndToEnd:
         assert (out_clean.field[:] == 2.0).all()
         assert (out_nan.field[:] == 3.0).all()
 
-    def test_nan_run_aborts_with_field_feedback(self, factories: Factories) -> None:
+    def test_nan_run_aborts_with_field_feedback(self, project_root: Path) -> None:
         # The NaN check aborts the process, so run it in a subprocess and
         # inspect the printed feedback. Two fields are written: `out_clean`
         # (no NaN, its check must pass silently) and `out_nan` (NaN, its
@@ -346,7 +348,7 @@ class TestNaNCheckEndToEnd:
             [sys.executable, "-c", script],
             capture_output=True,
             text=True,
-            cwd=_REPO_ROOT,
+            cwd=project_root,
             env=env,
         )
         # The check prints the field and indices (printf survives -O3/-DNDEBUG)

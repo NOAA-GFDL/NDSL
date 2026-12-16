@@ -23,7 +23,7 @@ class DebuggerStartFrom:
     ndslruntime_name: str = ""
     """Name of NDSLRuntime derived class that is used to track"""
     start_from_call: int = -1
-    """Number of call before debugger starts recording"""
+    """Number of calls before debugger starts recording"""
 
     # Runtime data
     call_count: int = -1
@@ -83,7 +83,7 @@ class CheckerConfig:
 
     field_checks: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     """Custom field checks, e.g. `[{"fields": ["delp"], "check": "my_mod.check_delp"}]`.
-    Each `check` is an import path to a callable whose behaviour depends on its
+    Each `check` is an import path to a callable whose behavior depends on its
     number of positional parameters:
 
     - one parameter, `check(field) -> bool`: run on each field listed in `fields`
@@ -123,7 +123,7 @@ class CheckerConfig:
 
 @dataclasses.dataclass
 class SaveConfig:
-    """Sub-configuration for the data-saving behaviour of the debugger.
+    """Sub-configuration for the data-saving behavior of the debugger.
 
     Example YAML::
 
@@ -153,13 +153,13 @@ class ControlConfig:
     Example YAML::
 
         control:
+            compute_domain_only: False
             execute_only_on_rank: -1
-            compute_domain_only: false
             save_from: {ndslruntime_name: StencilA, start_from_call: 2}
     """
 
     execute_only_on_rank: int = -1
-    """Apply the debugger on only one rank"""
+    """Apply the debugger on only the configured rank (if the given rank is non-negative). Defaults to -1, which runs on all ranks"""
 
     compute_domain_only: bool = False
     """Apply to compute domain only"""
@@ -174,7 +174,7 @@ class ControlConfig:
     def can_run(self, rank: int) -> bool:
         """Whether the debugger may run on the given rank: the rank restriction
         must pass and the `save_from` threshold must have been reached."""
-        if self.execute_only_on_rank >= 0 and self.execute_only_on_rank != rank:
+        if self.execute_only_on_rank < 0 or self.execute_only_on_rank != rank:
             return False
         return self.save_from.can_run()
 
@@ -306,7 +306,7 @@ class Debugger:
 
         self.step += 1
 
-    def check_nan(self, data_as_dict: dict, savename: str) -> None:
+    def check_nan_and_inf(self, data_as_dict: dict, savename: str) -> None:
         """Check all fields of a stencil call for NaN and Inf values.
 
         If any are found, save the data on disk and raise.
@@ -345,7 +345,7 @@ class Debugger:
         """Run all enabled checks (NaN/Inf and custom field checks)."""
         if not self.control.can_run(self.rank):
             return
-        self.check_nan(data_as_dict, savename)
+        self.check_nan_and_inf(data_as_dict, savename)
         self.check_fields(data_as_dict, savename)
 
     def check_fields(self, data_as_dict: dict, savename: str) -> None:

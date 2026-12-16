@@ -446,10 +446,9 @@ def optimize_full_program_sdfg(
         with DaCeProgress("Tooling the SDFG for debug"):
             if debugger.check.nan:
                 with DaCeProgress("Schedule Tree: generate from SDFG"):
-                    # Break all loops into uni-dimensional loops to simplify optimizations
                     stree = parsed_sdfg.as_schedule_tree()
 
-                with DaCeProgress("Apply NaN checks after every writes"):
+                with DaCeProgress("Apply NaN checks after every write"):
                     add_nan_checks(stree)
 
                 with DaCeProgress("Schedule Tree: go back to SDFG"):

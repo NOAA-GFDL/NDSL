@@ -173,7 +173,7 @@ def _check_code(
     call = f'printf("{message}", {", ".join(args)})' if args else f'printf("{message}")'
     lines.append(f"{indent}if not ({access} == {access}):")
     lines.append(f"{indent}    {call}")
-    # fflush before abort: stdout is buffered and abort() would discard it.
+    # flush before abort: stdout is buffered and abort() would discard it.
     lines.append(f"{indent}    fflush(0)")
     if abort_on_nan:
         lines.append(f"{indent}    abort()")
