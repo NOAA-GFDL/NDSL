@@ -18,16 +18,16 @@ save:
     track_parameter_by_name:
         - name_of_variable
     save_all: False
-check:
+catcher:
     nan: False
     inf: True
-    field_checks:
-        # One-argument check: run on each listed field independently (delp or u)
+    custom:
+        # One-argument catch: run on each listed field independently (delp or u)
         - fields: [delp, u]
-          check: my_module.check_field
-        # Two-argument check: run on the strict combination (delp and u)
+          catch: my_module.bad_value
+        # Two-argument catch: run on the strict combination (delp and u)
         - fields: [delp, u]
-          check: my_module.check_delp_and_u
+          catch: my_module.catch_bad_delp_and_u_combination
 ```
 """
 

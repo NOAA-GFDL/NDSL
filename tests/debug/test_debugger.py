@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import numpy as np
@@ -11,11 +12,13 @@ from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
 from ndsl.debug.debugger import Debugger, DebuggerStartFrom, SaveConfig
-from ndsl.dsl.gt4py import PARALLEL, computation, interval
+from ndsl.dsl.gt4py import PARALLEL, computation, interval, log
 from ndsl.dsl.typing import FloatField
+from tests.debug import restore_debugger
 
 
 def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
+    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
@@ -48,7 +51,7 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
         assert debugger.control.save_from.ndslruntime_name == "StencilA"
         assert debugger.control.save_from.start_from_call == 2
 
-    assert debug_config.get_debugger() is None
+    restore_debugger(old_value)
 
 
 def test_debugger_start_from_threshold() -> None:
@@ -118,6 +121,8 @@ def test_debugger_save_from_waits_until_threshold(tmp_path: Path) -> None:
 
 
 def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) -> None:
+    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+
     # Set configuration to be read by the global debugger
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
@@ -145,8 +150,8 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
             backend=Backend.python(),
         )
 
-        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
-        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        A_ = quantity_factory.ones(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
+        B_ = quantity_factory.zeros(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
 
         # Code definition needs to be done after `_set_debugger_from_config` so that the class
         # gets the correct monkey patching of it's __call__ method
@@ -158,7 +163,7 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
             def __init__(self, stencil_factory, quantity_factory):
                 super().__init__(stencil_factory)
                 self.copy = stencil_factory.from_dims_halo(
-                    copy_stencil, compute_dims=[I_DIM, J_DIM, K_DIM]
+                    copy_stencil, compute_dims=(I_DIM, J_DIM, K_DIM)
                 )
 
             def __call__(self, A: FloatField, B: FloatField):
@@ -206,27 +211,25 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
         assert debugger.step == 4
         assert (A_.field[:] == B_.field[:]).all()
 
-    # Unset the debugger
-    assert debug_config.get_debugger(force_reload=True) is None
+    restore_debugger(old_value)
 
 
-def check_negative(field) -> bool:
-    """Example custom field check: True when any value of the field is negative."""
+def non_negative(field) -> bool:
+    """Example custom catcher: catch negative values in a given field."""
     return (field[:] < 0).any()
 
 
-def test_field_checks_apply_custom_condition_on_named_field(
+def test_custom_catcher_apply_custom_condition_on_named_field(
     tmp_path: Path, monkeypatch
 ) -> None:
+    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "check": {
-                    "field_checks": [
-                        {"fields": ["B"], "check": f"{__name__}.check_negative"}
-                    ]
+                "catcher": {
+                    "custom": [{"fields": ["B"], "catch": f"{__name__}.non_negative"}]
                 },
             }
         )
@@ -236,7 +239,7 @@ def test_field_checks_apply_custom_condition_on_named_field(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.check._resolved_field_checks) == 1
+        assert len(debugger.catcher._resolved_custom_catchers) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -245,43 +248,43 @@ def test_field_checks_apply_custom_condition_on_named_field(
             nhalo=0,
             backend=Backend.python(),
         )
-        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
-        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        A_ = quantity_factory.ones(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
+        B_ = quantity_factory.zeros(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
 
         def negate(A: FloatField, B: FloatField):
             with computation(PARALLEL), interval(...):
                 B = -A
 
         stencil = stencil_factory.from_dims_halo(
-            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+            negate, compute_dims=(I_DIM, J_DIM, K_DIM)
         )
 
-        with pytest.raises(RuntimeError, match="Check failed for field 'B'"):
+        with pytest.raises(RuntimeError, match="Custom catcher failed for field 'B'"):
             stencil(A_, B_)
 
-    # Unset the debugger
-    assert debug_config.get_debugger(force_reload=True) is None
+    restore_debugger(old_value)
 
 
-def check_sum_negative_two_fields(a, b) -> bool:
-    """Two-argument check: True when the sum of both fields is negative anywhere."""
+def catch_negative_sum_of_two_fields(a, b) -> bool:
+    """Two-argument custom catcher: True when the sum of both fields is negative anywhere."""
     return ((a[:] + b[:]) < 0).any()
 
 
-def test_field_checks_multiple_fields_run_independently(
+def test_custom_catcher_multiple_fields_run_independently(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """A one-argument check listed on several fields runs on each of them (OR)."""
+    """A one-argument catcher listed on several fields runs on each of them (OR)."""
+    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "check": {
-                    "field_checks": [
+                "catcher": {
+                    "custom": [
                         {
                             "fields": ["A", "B"],
-                            "check": f"{__name__}.check_negative",
+                            "catch": f"{__name__}.non_negative",
                         }
                     ]
                 },
@@ -293,7 +296,7 @@ def test_field_checks_multiple_fields_run_independently(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.check._resolved_field_checks) == 1
+        assert len(debugger.catcher._resolved_custom_catchers) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -302,38 +305,39 @@ def test_field_checks_multiple_fields_run_independently(
             nhalo=0,
             backend=Backend.python(),
         )
-        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
-        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        A_ = quantity_factory.ones(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
+        B_ = quantity_factory.zeros(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
 
         def negate(A: FloatField, B: FloatField):
             with computation(PARALLEL), interval(...):
                 B = -A
 
         stencil = stencil_factory.from_dims_halo(
-            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+            negate, compute_dims=(I_DIM, J_DIM, K_DIM)
         )
 
         # A stays positive but B becomes negative: the check must fire on B.
-        with pytest.raises(RuntimeError, match="Check failed for field 'B'"):
+        with pytest.raises(RuntimeError, match="Custom catcher failed for field 'B'"):
             stencil(A_, B_)
 
-    assert debug_config.get_debugger(force_reload=True) is None
+    restore_debugger(old_value)
 
 
 def test_field_checks_two_field_combination_runs_on_strict_pair(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """A two-argument check listed on two fields runs once on the pair (AND)."""
+    """A two-argument custom catcher listed on two fields runs once on the pair (AND)."""
+    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "check": {
-                    "field_checks": [
+                "catcher": {
+                    "custom": [
                         {
                             "fields": ["A", "B"],
-                            "check": f"{__name__}.check_sum_negative_two_fields",
+                            "catch": f"{__name__}.catch_negative_sum_of_two_fields",
                         }
                     ]
                 },
@@ -345,7 +349,7 @@ def test_field_checks_two_field_combination_runs_on_strict_pair(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.check._resolved_field_checks) == 1
+        assert len(debugger.catcher._resolved_custom_catchers) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -354,73 +358,76 @@ def test_field_checks_two_field_combination_runs_on_strict_pair(
             nhalo=0,
             backend=Backend.python(),
         )
-        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
-        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        A_ = quantity_factory.ones(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
+        B_ = quantity_factory.zeros(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
 
         def negate(A: FloatField, B: FloatField):
             with computation(PARALLEL), interval(...):
                 B = -2.0 * A
 
         stencil = stencil_factory.from_dims_halo(
-            negate, compute_dims=[I_DIM, J_DIM, K_DIM]
+            negate, compute_dims=(I_DIM, J_DIM, K_DIM)
         )
 
-        # A + B = 1 - 2 = -1 < 0: the pair triggers the check even though
+        # A + B = 1 - 2 = -1 < 0: the pair triggers the catcher even though
         # neither field alone would satisfy a single-field condition here.
-        with pytest.raises(RuntimeError, match=r"Check failed for fields \['A', 'B'\]"):
+        with pytest.raises(
+            RuntimeError, match=r"Custom catcher failed for fields \['A', 'B'\]"
+        ):
             stencil(A_, B_)
 
-    assert debug_config.get_debugger(force_reload=True) is None
+    restore_debugger(old_value)
 
 
-def test_field_checks_two_field_combination_passes_when_pair_is_clean(
+def test_custom_catcher_two_field_combination_passes_when_pair_is_clean(
     tmp_path: Path,
 ) -> None:
-    """The two-argument check must not fire when the combination is clean."""
-    from ndsl.debug.debugger import CheckerConfig
+    """The two-argument catcher must not fire when the combination is clean."""
+    from ndsl.debug.debugger import CatcherConfig
 
-    checker = CheckerConfig(
-        field_checks=[
+    catcher = CatcherConfig(
+        custom=[
             {
                 "fields": ["A", "B"],
-                "check": f"{__name__}.check_sum_negative_two_fields",
+                "catch": f"{__name__}.catch_negative_sum_of_two_fields",
             }
         ]
     )
-    assert len(checker._resolved_field_checks) == 1
+    assert len(catcher._resolved_custom_catchers) == 1
 
-    debugger = Debugger(check=checker, save={"dir_name": str(tmp_path)}, rank=0)
+    debugger = Debugger(catcher=catcher, save={"dir_name": str(tmp_path)}, rank=0)
     a = np.ones((2, 2, 2))
     b = np.zeros((2, 2, 2))
     # A + B is never negative: no error expected.
-    debugger.check_fields({"A": a, "B": b}, "StencilX")
+    debugger.custom_catcher({"A": a, "B": b}, "StencilX")
 
 
-def test_field_checks_two_field_combination_skipped_when_field_missing(
+def test_custom_catcher_two_field_combination_skipped_when_field_missing(
     tmp_path: Path,
 ) -> None:
-    """A combination check requires all listed fields in the same call."""
-    from ndsl.debug.debugger import CheckerConfig
+    """A combination catcher requires all listed fields in the same call."""
+    from ndsl.debug.debugger import CatcherConfig
 
-    checker = CheckerConfig(
-        field_checks=[
+    catcher = CatcherConfig(
+        custom=[
             {
                 "fields": ["A", "B"],
-                "check": f"{__name__}.check_sum_negative_two_fields",
+                "catch": f"{__name__}.catch_negative_sum_of_two_fields",
             }
         ]
     )
-    debugger = Debugger(check=checker, save={"dir_name": str(tmp_path)}, rank=0)
+    debugger = Debugger(catcher=catcher, save={"dir_name": str(tmp_path)}, rank=0)
     # B is absent: the combination check must be skipped, not crash.
-    debugger.check_fields({"A": -np.ones((2, 2, 2))}, "StencilX")
+    debugger.custom_catcher({"A": -np.ones((2, 2, 2))}, "StencilX")
 
 
-def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+def test_nan_catcher_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
-                "check": {"nan": True},
+                "catcher": {"nan": True, "inf": True},
                 "save": {"dir_name": str(tmp_path), "save_all": True},
             }
         )
@@ -430,7 +437,8 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert debugger.check.nan is True
+        assert debugger.catcher.nan is True
+        assert debugger.catcher.inf is True
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -440,19 +448,30 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
             backend=Backend.python(),
         )
 
-        A_ = quantity_factory.ones(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
-        B_ = quantity_factory.zeros(dims=[I_DIM, J_DIM, K_DIM], units="n/a")
+        A_ = quantity_factory.ones(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
+        B_ = quantity_factory.zeros(dims=(I_DIM, J_DIM, K_DIM), units="n/a")
 
         def divide_by_zero(A: FloatField, B: FloatField):
             with computation(PARALLEL), interval(...):
                 B = A / 0.0
 
-        stencil = stencil_factory.from_dims_halo(
-            divide_by_zero, compute_dims=[I_DIM, J_DIM, K_DIM]
+        def log_negative(A: FloatField) -> None:
+            with computation(PARALLEL), interval(...):
+                A = log(-1.0)
+
+        inf_stencil = stencil_factory.from_dims_halo(
+            divide_by_zero, compute_dims=(I_DIM, J_DIM, K_DIM)
+        )
+
+        nan_stencil = stencil_factory.from_dims_halo(
+            log_negative, compute_dims=(I_DIM, J_DIM, K_DIM)
         )
 
         with pytest.raises(RuntimeError, match="Inf detected"):
-            stencil(A_, B_)
+            inf_stencil(A_, B_)
+
+        with pytest.raises(RuntimeError, match="NaN detected"):
+            nan_stencil(A_)
 
         # The offending data should have been dumped next to the savepoints,
         # with the "C" (check) prefix used for checker dumps.
@@ -462,5 +481,4 @@ def test_nan_checker_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
             for p in savepoints_dir.glob("C*_Inf_*-Out.nc4")
         ), "Debugger should dump data with a C-prefixed file when Inf is detected"
 
-    # Unset the debugger
-    assert debug_config.get_debugger(force_reload=True) is None
+    restore_debugger(old_value)

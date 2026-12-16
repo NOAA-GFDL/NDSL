@@ -81,8 +81,7 @@ nav = [
     ] },
     { "debug" = [
       { "config" = "docstrings/debug/config.md" },
-      { "debugger" = "docstrings/debug/debugger.md" },
-      { "tooling" = "docstrings/debug/tooling.md" }
+      { "debugger" = "docstrings/debug/debugger.md" }
     ] },
     { "dsl" = [
       { "caches" = [

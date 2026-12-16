@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -40,3 +42,8 @@ def numpy(backend: str):
 def dace_executable_cache_clear():
     yield
     DACE_EXECUTABLE_CACHE.clear()
+
+
+@pytest.fixture(autouse=True)
+def project_root(request: pytest.FixtureRequest) -> Path:
+    return request.config.rootpath

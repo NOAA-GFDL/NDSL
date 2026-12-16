@@ -3,14 +3,7 @@ import os
 import pytest
 
 from ndsl.debug.config import get_debugger
-
-
-def _restore_previous_state(old_value: str | None) -> None:
-    if old_value is None:
-        del os.environ["NDSL_DEBUG_CONFIG"]
-    else:
-        os.environ["NDSL_DEBUG_CONFIG"] = old_value
-    get_debugger(force_reload=True)
+from tests.debug import restore_debugger
 
 
 def test_no_debugger_if_not_set() -> None:
@@ -19,7 +12,7 @@ def test_no_debugger_if_not_set() -> None:
     os.environ["NDSL_DEBUG_CONFIG"] = ""
     assert get_debugger(force_reload=True) is None
 
-    _restore_previous_state(old_value)
+    restore_debugger(old_value)
 
 
 def test_warning_if_config_path_does_not_exist() -> None:
@@ -31,4 +24,4 @@ def test_warning_if_config_path_does_not_exist() -> None:
         os.environ["NDSL_DEBUG_CONFIG"] = "/inexistent/path/to/config"
         assert get_debugger(force_reload=True) is None
 
-    _restore_previous_state(old_value)
+    restore_debugger(old_value)

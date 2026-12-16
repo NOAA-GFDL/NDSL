@@ -1,22 +1,20 @@
 from pathlib import Path
 
 import dace
-import pytest
 from dace import nodes
 from dace.memlet import Memlet
 from dace.properties import CodeBlock
 from dace.sdfg.analysis.schedule_tree import treenodes as tn
 from dace.subsets import Range
 
-from ndsl import Backend, OptimizationConfig, StencilFactory, orchestrate
+from ndsl import Backend, NDSLRuntime, OptimizationConfig, StencilFactory
 from ndsl.boilerplate import get_factories_single_tile
 from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.dsl.dace.builder.stree.optimizations import NaNCheck, add_nan_checks
+from ndsl.dsl.dace.builder.stree.optimizations import CatchNaN, add_nan_catcher
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.optimization_config import OptimizationOption
 from ndsl.dsl.typing import Float, FloatField
 from tests.dsl.dace.stree import StreePipeline
-from tests.dsl.dace.stree.optimizations import Factories
 
 
 def _float_array(shape: tuple[int, ...]) -> dace.data.Array:
@@ -59,7 +57,7 @@ def test_insert_check_after_tasklet_at_root() -> None:
     tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
     stree = _make_stree([tasklet])
 
-    result = add_nan_checks(stree)
+    result = add_nan_catcher(stree)
 
     assert result is stree
     assert len(stree.children) == 2
@@ -86,7 +84,7 @@ def test_no_output_no_check() -> None:
     tasklet = _make_tasklet("t0", {})
     stree = _make_stree([tasklet])
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     assert stree.children == [tasklet]
 
@@ -97,7 +95,7 @@ def test_non_float_output_skipped() -> None:
     )
     stree = _make_stree([tasklet])
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     assert stree.children == [tasklet]
 
@@ -113,7 +111,7 @@ def test_multiple_float_outputs_all_checked() -> None:
     )
     stree = _make_stree([tasklet])
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     assert len(stree.children) == 2
     check = stree.children[1]
@@ -136,7 +134,7 @@ def test_check_inserted_inside_map_scope() -> None:
     )
     stree = _make_stree([map_scope])
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     assert len(stree.children) == 1
     assert len(map_scope.children) == 2
@@ -158,7 +156,7 @@ def test_cartesian_position_reported_inside_stencil() -> None:
     )
     stree = _make_stree([map_scope])
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     code = map_scope.children[1].node.code.as_string  # type: ignore
     assert "pos=(%d, %d, %d)" in code
@@ -170,7 +168,7 @@ def test_no_cartesian_position_outside_stencil() -> None:
     tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
     stree = _make_stree([tasklet])
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     code = stree.children[1].node.code.as_string  # type: ignore
     assert "pos=" not in code
@@ -180,13 +178,13 @@ def test_abort_on_nan_is_optional() -> None:
     tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
 
     stree_default = _make_stree([tasklet])
-    add_nan_checks(stree_default)
+    add_nan_catcher(stree_default)
     assert "abort()" in stree_default.children[1].node.code.as_string  # type: ignore
 
     stree_no_abort = _make_stree(
         [_make_tasklet("t0", {"out": _full_memlet("out_float")})]
     )
-    add_nan_checks(stree_no_abort, abort_on_nan=False)
+    add_nan_catcher(stree_no_abort, abort_on_nan=False)
     code = stree_no_abort.children[1].node.code.as_string  # type: ignore
     assert "abort" not in code
     assert "printf" in code
@@ -196,14 +194,14 @@ def test_transformer_counts_insertions() -> None:
     tasklet = _make_tasklet("t0", {"out": _full_memlet("out_float")})
     stree = _make_stree([tasklet])
 
-    transformer = NaNCheck()
+    transformer = CatchNaN()
     transformer.visit(stree)
 
     assert transformer.inserted == 1
     assert len(stree.children) == 2
 
 
-def test_check_reports_tasklet_inputs() -> None:
+def test_catcher_reports_tasklet_inputs() -> None:
     # The check tasklet also reads the original tasklet's float inputs and
     # reports their values in the NaN message.
     containers = {
@@ -225,7 +223,7 @@ def test_check_reports_tasklet_inputs() -> None:
         name="tester", children=[tasklet], containers=containers
     )
 
-    add_nan_checks(stree)
+    add_nan_catcher(stree)
 
     check = stree.children[1]
     assert isinstance(check, tn.TaskletNode)
@@ -253,7 +251,7 @@ def scale_stencil(in_field: FloatField, scalar: Float, out_field: FloatField) ->
         out_field = in_field * scalar
 
 
-class NaNCheckCode:
+class NaNCatchCode(NDSLRuntime):
     def __init__(self, stencil_factory: StencilFactory) -> None:
         config = OptimizationConfig(
             stree=OptimizationConfig.Tree(
@@ -263,20 +261,16 @@ class NaNCheckCode:
                 enabled=OptimizationOption.DO_NOT_APPLY
             ),
         )
-        orchestrate(
-            obj=self,
-            config=stencil_factory.config.dace_config,
-            method_to_orchestrate="run",
-            optimization_config=config,
-        )
+        super().__init__(stencil_factory, config)
+
         self._scale_stencil = stencil_factory.from_dims_halo(
-            scale_stencil, [I_DIM, J_DIM, K_DIM]
+            scale_stencil, (I_DIM, J_DIM, K_DIM)
         )
 
-    def run(
+    def __call__(
         self,
-        clean_scalar: float,
-        nan_scalar: float,
+        clean_scalar: Float,
+        nan_scalar: Float,
         in_field: FloatField,
         out_clean: FloatField,
         out_nan: FloatField,
@@ -285,34 +279,24 @@ class NaNCheckCode:
         self._scale_stencil(in_field, nan_scalar, out_nan)
 
 
-@pytest.fixture(scope="session", autouse=True)
-def project_root(request: pytest.FixtureRequest) -> Path:
-    return request.config.rootpath
-
-
-class TestNaNCheckEndToEnd:
-    @pytest.fixture(params=["orch:dace:cpu:IJK"])
-    def factories(self, request: pytest.FixtureRequest) -> Factories:
-        domain = (3, 3, 4)
-        return get_factories_single_tile(
-            domain[0], domain[1], domain[2], 0, backend=Backend(request.param)
+class TestNaNCatcherEndToEnd:
+    def test_clean_run_passes(self) -> None:
+        stencil_factory, quantity_factory = get_factories_single_tile(
+            nx=3, ny=3, nz=4, nhalo=0, backend=Backend("orch:dace:cpu:IJK")
         )
-
-    def test_clean_run_passes(self, factories: Factories) -> None:
-        stencil_factory, quantity_factory = factories
-        code = NaNCheckCode(stencil_factory)
+        code = NaNCatchCode(stencil_factory)
 
         in_qty = quantity_factory.ones([I_DIM, J_DIM, K_DIM], "")
         out_clean = quantity_factory.zeros([I_DIM, J_DIM, K_DIM], "")
         out_nan = quantity_factory.zeros([I_DIM, J_DIM, K_DIM], "")
-        with StreePipeline(passes=[NaNCheck()]):
-            code.run(2.0, 3.0, in_qty, out_clean, out_nan)
+        with StreePipeline(passes=[CatchNaN()]):
+            code(2.0, 3.0, in_qty, out_clean, out_nan)
 
         assert (out_clean.field[:] == 2.0).all()
         assert (out_nan.field[:] == 3.0).all()
 
     def test_nan_run_aborts_with_field_feedback(self, project_root: Path) -> None:
-        # The NaN check aborts the process, so run it in a subprocess and
+        # The NaN catcher aborts the process, so run it in a subprocess and
         # inspect the printed feedback. Two fields are written: `out_clean`
         # (no NaN, its check must pass silently) and `out_nan` (NaN, its
         # check must report that field).
@@ -326,24 +310,25 @@ class TestNaNCheckEndToEnd:
             from ndsl import Backend
             from ndsl.boilerplate import get_factories_single_tile
             from ndsl.constants import I_DIM, J_DIM, K_DIM
-            from ndsl.dsl.dace.builder.stree.optimizations import NaNCheck
+            from ndsl.dsl.dace.builder.stree.optimizations import CatchNaN
+            from ndsl.dsl.typing import Float
             from tests.dsl.dace.stree import StreePipeline
-            from tests.dsl.dace.stree.optimizations.test_nan_check import NaNCheckCode
+            from tests.dsl.dace.stree.optimizations.test_catch_nan import NaNCatchCode
 
             stencil_factory, quantity_factory = get_factories_single_tile(
                 3, 3, 4, 0, backend=Backend("orch:dace:cpu:IJK")
             )
-            code = NaNCheckCode(stencil_factory)
+            code = NaNCatchCode(stencil_factory)
             in_qty = quantity_factory.ones([I_DIM, J_DIM, K_DIM], "")
             out_clean = quantity_factory.zeros([I_DIM, J_DIM, K_DIM], "")
             out_nan = quantity_factory.zeros([I_DIM, J_DIM, K_DIM], "")
-            with StreePipeline(passes=[NaNCheck()]):
-                code.run(2.0, float("nan"), in_qty, out_clean, out_nan)
+            with StreePipeline(passes=[CatchNaN()]):
+                code(2.0, Float("nan"), in_qty, out_clean, out_nan)
             """)
         # Use a fresh cache root: the orchestration cache is keyed without the
         # injected stree passes, so a warm cache would skip the pass entirely.
         env = dict(os.environ)
-        env["GT_CACHE_ROOT"] = tempfile.mkdtemp(prefix="nan_check_test_")
+        env["GT_CACHE_ROOT"] = tempfile.mkdtemp(prefix="catch_nan_test_")
         result = subprocess.run(
             [sys.executable, "-c", script],
             capture_output=True,
@@ -356,7 +341,7 @@ class TestNaNCheckEndToEnd:
         assert "NaN detected in field" in result.stdout
         assert "out_nan" in result.stdout
         assert "out_clean" not in result.stdout
-        assert "tasklet=nan_check_" in result.stdout
+        assert "tasklet=catch_nan_" in result.stdout
         # The input values of the failing tasklet are reported too
         # (in_field is all ones, scalar is NaN), plus the cartesian position.
         assert "in_field=1" in result.stdout

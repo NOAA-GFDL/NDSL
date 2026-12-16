@@ -89,7 +89,7 @@ def _context_access(
     return f"{connector}[{index}]" if subscripts else connector
 
 
-def _check_code(
+def _catch_code(
     field_name: str,
     connector: str,
     subset: Range | None,
@@ -188,8 +188,8 @@ def _check_code(
     return "\n".join(lines) + "\n"
 
 
-class NaNCheck(tn.ScheduleNodeTransformer):
-    """Insert a NaN-check tasklet after every tasklet of the schedule tree.
+class CatchNaN(tn.ScheduleNodeTransformer):
+    """Insert a catch-NaN tasklet after every tasklet of the schedule tree.
 
     Each inserted tasklet reads all (floating point) outputs of the preceding
     tasklet and prints the field name, offending indices, cartesian position
@@ -202,9 +202,9 @@ class NaNCheck(tn.ScheduleNodeTransformer):
         self.inserted = 0
 
     def __str__(self) -> str:
-        return "NaNCheck"
+        return "CatchNaN"
 
-    def _make_check_node(self, node: tn.TaskletNode) -> tn.TaskletNode | None:
+    def _make_catch_node(self, node: tn.TaskletNode) -> tn.TaskletNode | None:
         root = node.get_root()
         out_memlets = [
             m for m in node.out_memlets.values() if _is_floating_point(root, m.data)
@@ -220,7 +220,7 @@ class NaNCheck(tn.ScheduleNodeTransformer):
         for in_memlet in node.in_memlets.values():
             if not _is_floating_point(root, in_memlet.data):
                 continue
-            connector = f"__nan_check_in_{in_memlet.data}"
+            connector = f"__catch_nan_in_{in_memlet.data}"
             inputs[connector] = None
             in_memlets[connector] = Memlet(
                 data=in_memlet.data, subset=copy.copy(in_memlet.subset)
@@ -234,17 +234,17 @@ class NaNCheck(tn.ScheduleNodeTransformer):
                 )
             )
 
-        label = f"nan_check_{self.inserted}"
+        label = f"catch_nan_{self.inserted}"
         code_blocks = []
         for out_memlet in out_memlets:
-            connector = f"__nan_check_{out_memlet.data}"
+            connector = f"__catch_nan_{out_memlet.data}"
             inputs[connector] = None
             in_memlets[connector] = Memlet(
                 data=out_memlet.data, subset=copy.copy(out_memlet.subset)
             )
             shape = tuple(root.containers[out_memlet.data].shape)
             code_blocks.append(
-                _check_code(
+                _catch_code(
                     out_memlet.data,
                     connector,
                     out_memlet.subset,
@@ -266,24 +266,24 @@ class NaNCheck(tn.ScheduleNodeTransformer):
         return tn.TaskletNode(node=tasklet, in_memlets=in_memlets, out_memlets={})
 
     def visit_TaskletNode(self, node: tn.TaskletNode) -> list[tn.ScheduleTreeNode]:
-        check = self._make_check_node(node)
-        if check is None:
+        catch_node = self._make_catch_node(node)
+        if catch_node is None:
             return [node]
-        return [node, check]
+        return [node, catch_node]
 
 
-def add_nan_checks(
+def add_nan_catcher(
     stree: tn.ScheduleTreeScope,
     abort_on_nan: bool = True,
 ) -> tn.ScheduleTreeScope:
-    """Instrument `stree` with NaN-check tasklets (see `NaNCheck`).
+    """Instrument `stree` with NaN-catcher tasklets (see `CatchNaN`).
 
     :param stree: The schedule tree to instrument.
-    :param abort_on_nan: Whether the check tasklets abort on NaN (default)
+    :param abort_on_nan: Whether the catcher tasklets abort on NaN (default)
         or only print the feedback and let the computation continue.
     :return: The instrumented schedule tree.
     """
-    transformer = NaNCheck(abort_on_nan=abort_on_nan)
+    transformer = CatchNaN(abort_on_nan=abort_on_nan)
     result = transformer.visit(stree)
-    ndsl_log.debug(f"add_nan_checks: inserted {transformer.inserted} check tasklets")
+    ndsl_log.debug(f"add_nan_catcher: inserted {transformer.inserted} catcher tasklets")
     return result
