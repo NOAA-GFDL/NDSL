@@ -273,15 +273,19 @@ class CatchNaN(tn.ScheduleNodeTransformer):
 
 
 def add_nan_catcher(
-    stree: tn.ScheduleTreeScope,
+    stree: tn.ScheduleTreeRoot,
     abort_on_nan: bool = True,
-) -> tn.ScheduleTreeScope:
-    """Instrument `stree` with NaN-catcher tasklets (see `CatchNaN`).
+) -> tn.ScheduleTreeRoot:
+    """
+    Instrument `stree` with NaN-catcher tasklets (see `CatchNaN`).
 
-    :param stree: The schedule tree to instrument.
-    :param abort_on_nan: Whether the catcher tasklets abort on NaN (default)
-        or only print the feedback and let the computation continue.
-    :return: The instrumented schedule tree.
+    Args:
+        stree: The schedule tree to instrument.
+        abort_on_nan: Whether the catcher tasklets abort on NaN (default)
+            or only print the feedback and let the computation continue.
+
+    Returns:
+        result: The instrumented schedule tree.
     """
     transformer = CatchNaN(abort_on_nan=abort_on_nan)
     result = transformer.visit(stree)
