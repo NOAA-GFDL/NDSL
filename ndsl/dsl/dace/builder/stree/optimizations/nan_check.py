@@ -8,13 +8,13 @@ from dace import nodes
 from dace.memlet import Memlet
 from dace.properties import CodeBlock
 from dace.sdfg.analysis.schedule_tree import treenodes as tn
-from dace.subsets import Indices, Range
+from dace.subsets import Range
 
 from ndsl import ndsl_log
 from ndsl.dsl.dace.builder.stree.common import CARTESIAN_AXIS_SYMBOLS
 
 _CARTESIAN_SYMBOL_NAMES = {axis.as_str() for axis in CARTESIAN_AXIS_SYMBOLS}
-_TASKLET_INPUT_CONTEXT = list[tuple[str, str, Range | Indices | None, tuple[int, ...]]]
+_TASKLET_INPUT_CONTEXT = list[tuple[str, str, Range | None, tuple[int, ...]]]
 
 
 def _cartesian_symbols_in_scope(node: tn.ScheduleTreeNode) -> list[str]:
@@ -66,7 +66,7 @@ def _is_single_point(start: object, end: object, step: object) -> bool:
 
 def _context_access(
     connector: str,
-    subset: Range | Indices | None,
+    subset: Range | None,
     shape: tuple[int, ...],
     loop_vars: dict[int, str],
 ) -> str:
@@ -75,8 +75,6 @@ def _context_access(
     corresponds to the same element as the NaN."""
     subscripts = []
     for d, dim_size in enumerate(shape):
-        if isinstance(subset, Indices):
-            continue
         if isinstance(subset, Range):
             start, end, step = subset.ranges[d]
         else:
@@ -94,7 +92,7 @@ def _context_access(
 def _check_code(
     field_name: str,
     connector: str,
-    subset: Range | Indices | None,
+    subset: Range | None,
     shape: tuple[int, ...],
     context_inputs: _TASKLET_INPUT_CONTEXT | None = None,
     cartesian_symbols: list[str] | None = None,
@@ -123,9 +121,6 @@ def _check_code(
     # Per dimension: ("point", index expression) or ("range", start, end, step).
     dims: list[tuple[str, str] | tuple[str, str, str, str]] = []
     for d, dim_size in enumerate(shape):
-        if isinstance(subset, Indices):
-            dims.append(("point", str(subset[d])))
-            continue
         if isinstance(subset, Range):
             start, end, step = subset.ranges[d]
         else:
