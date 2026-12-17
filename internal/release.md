@@ -2,18 +2,20 @@
 
 This internal documentation guides you through the process of releasing a new version of NDSL. It is very simple:
 
-1. Go to the [releases page](https://github.com/NOAA-GFDL/NDSL/releases).
-2. Click _Draft a new release_ (located top right at the time of writing).
+1. Setup a branch/PR updating the current release number in the NDSL docs
+    - Check if `docs/roadmap.md` needs updating
+2. Once the above PR is merged, go to the [releases page](https://github.com/NOAA-GFDL/NDSL/releases).
+3. Click _Draft a new release_ (located top right at the time of writing).
     - Tag: Create a new one. We use the following convention `YYYY.MM.PP` where
         - `YYYY` is a 4-digit year, e.g. `2026`;
         - `MM` is a 2-digit month, e.g. `03`
         - `PP` denotes the patch level, mostly just `00`
     - Target: `develop`
     - Release title: `NDSL YYYY.MM.PP`
-3. Let GitHub auto-generate the release notes from the last tagged version.
-4. Add `Highlights` and `Deprecations` / `Breaking changes` sections as needed.
-5. Select as "latest release" and publish the release.
-6. Follow the (after) release checklist below.
+4. Let GitHub auto-generate the release notes from the last tagged version.
+5. Add `Highlights` and `Deprecations` / `Breaking changes` sections as needed.
+6. Select as "latest release" and publish the release.
+7. Follow the (after) release checklist below.
 
 ## Release checklist
 
@@ -23,7 +25,6 @@ Below is a short (if it get too long, consider automating parts) release checkli
 - [ ] Send the announcement on Mattermost.
 - [ ] Update `pyFV3`, `pySHiELD`, and `pace` (in that order) with the newly released version of NDSL.
 - [ ] in NDSL, merge breaking changes of deprecated features/functions (search for e.g. `DeprecationWarning`).
-- [ ] in the NDSL docs, update the latest release and check if the roadmap needs updating
 
 ## Patch release
 
