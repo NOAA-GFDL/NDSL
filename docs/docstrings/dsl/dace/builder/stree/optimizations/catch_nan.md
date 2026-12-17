@@ -1,6 +1,6 @@
-# debug_passes
+# catch_nan
 
-::: dsl.dace.builder.sdfg.debug_passes
+::: dsl.dace.builder.stree.optimizations.catch_nan
 
 <style>
 /* re-enable the left side navigation bar for this page */

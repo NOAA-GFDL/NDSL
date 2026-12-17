@@ -81,8 +81,7 @@ nav = [
     ] },
     { "debug" = [
       { "config" = "docstrings/debug/config.md" },
-      { "debugger" = "docstrings/debug/debugger.md" },
-      { "tooling" = "docstrings/debug/tooling.md" }
+      { "debugger" = "docstrings/debug/debugger.md" }
     ] },
     { "dsl" = [
       { "caches" = [
@@ -92,7 +91,6 @@ nav = [
       { "dace" = [
         { "builder" = [
           { "sdfg" = [
-            { "debug_passes" = "docstrings/dsl/dace/builder/sdfg/debug_passes.md" },
             { "loop_transform" = "docstrings/dsl/dace/builder/sdfg/loop_transform.md" }
           ] },
           { "stree" = [
@@ -105,6 +103,7 @@ nav = [
             { "optimizations" = [
               { "axis_merge" = "docstrings/dsl/dace/builder/stree/optimizations/axis_merge.md" },
               { "cartesian_merge" = "docstrings/dsl/dace/builder/stree/optimizations/cartesian_merge.md" },
+              { "catch_nan" = "docstrings/dsl/dace/builder/stree/optimizations/catch_nan.md" },
               { "clean_tree" = "docstrings/dsl/dace/builder/stree/optimizations/clean_tree.md" },
               { "kernelize_maps" = "docstrings/dsl/dace/builder/stree/optimizations/kernelize_maps.md" },
               { "local_optimizations" = "docstrings/dsl/dace/builder/stree/optimizations/local_optimizations.md" },
