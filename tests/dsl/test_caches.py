@@ -13,8 +13,8 @@ from ndsl import (
     StencilConfig,
     StencilFactory,
 )
+from ndsl.backend import Backend
 from ndsl.comm.mpi import MPI
-from ndsl.config import Backend
 from ndsl.dsl.dace.orchestration import orchestrate
 from ndsl.dsl.gt4py import PARALLEL, Field, computation, interval
 from ndsl.dsl.stencil import CompareToNumpyStencil, FrozenStencil

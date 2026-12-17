@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from ndsl import xumpy as xp
-from ndsl.config import Backend
+from ndsl.backend import Backend
 
 
 @pytest.mark.parametrize("dtype", [None, np.float32, np.float64])

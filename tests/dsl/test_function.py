@@ -1,6 +1,6 @@
 from ndsl import NDSLRuntime, StencilFactory
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import PARALLEL, computation, function, interval
 from ndsl.dsl.typing import FloatField

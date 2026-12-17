@@ -11,8 +11,8 @@ from dace.sdfg.sdfg import SDFG
 from mpi4py import MPI
 
 from ndsl import ndsl_log
+from ndsl.backend import Backend
 from ndsl.comm.local_comm import LocalComm
-from ndsl.config.backend import Backend
 from ndsl.dsl.dace.dace_config import DaceConfig, DaCeOrchestration
 from ndsl.dsl.dace.utils import DaCeProgress, upload_to_device
 from ndsl.performance.collector import (

@@ -9,10 +9,10 @@ from typing import Any, Self
 import dace.config
 
 from ndsl import LocalComm, ndsl_log
+from ndsl.backend import Backend
 from ndsl.comm import Comm
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.partitioner import Partitioner
-from ndsl.config import Backend
 from ndsl.dsl import NDSL_COMPILER_SILENCE, NDSL_GLOBAL_PRECISION
 from ndsl.dsl.caches import (
     FV3CodePath,

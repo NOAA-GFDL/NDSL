@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from ndsl import Quantity
+from ndsl.backend import Backend
 from ndsl.comm._boundary_utils import _shift_boundary_slice, get_boundary_slice
-from ndsl.config import Backend
 from ndsl.constants import (
     EAST,
     I_DIM,

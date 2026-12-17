@@ -11,8 +11,8 @@ from ndsl import (
     Quantity,
     TilePartitioner,
 )
+from ndsl.backend import Backend
 from ndsl.comm import CachingCommReader, CachingCommWriter
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM
 
 

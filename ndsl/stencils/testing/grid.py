@@ -4,9 +4,9 @@ import numpy as np
 from f90nml import Namelist
 
 from ndsl import GridSizer
+from ndsl.backend import Backend
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.partitioner import TilePartitioner
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM, N_HALO_DEFAULT
 from ndsl.dsl.stencil import GridIndexing
 from ndsl.dsl.typing import Float64

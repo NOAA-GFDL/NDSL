@@ -7,7 +7,7 @@ from ndsl import (
     StencilConfig,
     StencilFactory,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.typing import FloatField

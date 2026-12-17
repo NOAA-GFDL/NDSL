@@ -6,8 +6,8 @@ import pytest
 import yaml
 
 from ndsl import NDSLRuntime
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger

@@ -12,9 +12,9 @@ from ndsl import (
     TileCommunicator,
     TilePartitioner,
 )
+from ndsl.backend import Backend
 from ndsl.buffer import BUFFER_CACHE
 from ndsl.comm._boundary_utils import get_boundary_slice
-from ndsl.config import Backend
 from ndsl.constants import (
     BOUNDARY_TYPES,
     EDGE_BOUNDARY_TYPES,

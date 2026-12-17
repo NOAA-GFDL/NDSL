@@ -7,8 +7,8 @@ from typing import Any
 
 import numpy as np
 
+from ndsl.backend import Backend
 from ndsl.comm.comm_abc import Comm
-from ndsl.config import Backend
 
 
 @dataclasses.dataclass

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
+from ndsl.backend import Backend
 from ndsl.comm.comm_abc import ReductionOperator
 from ndsl.comm.communicator import Communicator
-from ndsl.config import Backend
 from ndsl.constants import (
     I_DIM,
     I_INTERFACE_DIM,

@@ -7,7 +7,7 @@ import pytest
 import xarray as xr
 
 from ndsl import CubedSpherePartitioner, LocalComm, MPIComm, Quantity, TilePartitioner
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import (
     I_DIM,
     I_DIMS,

@@ -3,8 +3,8 @@ from dace import nodes
 from dace.sdfg.state import LoopRegion
 
 from ndsl import OptimizationConfig, StencilFactory, orchestrate
+from ndsl.backend import Backend, BackendLoopOrder
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import Backend, BackendLoopOrder
 from ndsl.constants import I_DIM, J_DIM, K_DIM, Float
 from ndsl.dsl.gt4py import FORWARD, computation, interval
 from ndsl.dsl.optimization_config import OptimizationOption

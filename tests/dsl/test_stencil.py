@@ -11,8 +11,8 @@ from ndsl import (
     StencilConfig,
     StencilFactory,
 )
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import Backend
 from ndsl.constants import (
     I_DIM,
     I_INTERFACE_DIM,
