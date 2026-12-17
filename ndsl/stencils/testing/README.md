@@ -81,6 +81,6 @@ DEV=y make physics_savepoint_tests_mpi
 Test are running for each gridpoint of the domain, unless the Translate class for the test specifically restricts it.
 Upon failure, the test will drop a `netCDF` file in a `./.translate-errors` directory and named `translate-TestCase(-Rank).nc` containing input, computed output, reference and errors.
 
-## Environment variables
+## Configuration
 
-- `NDSL_TEST_N_THRESHOLD_SAMPLES`: Upon failure the system will try to perturb the output in an attempt to check for numerical instability. This means re-running the test for N samples. Default is `0`, which turns this feature off.
+- `NDSL_TEST_N_THRESHOLD_SAMPLES`: Upon failure the system will try to perturb the output in an attempt to check for numerical instability. This means re-running the test for N samples. Default is `0`, which turns this feature off. Can be set as an environment variable or in the central yaml file (see `ndsl.config`).

@@ -1,4 +1,6 @@
 # isort:skip_file
+from . import config  # must load first: centralizes env/yaml configuration
+from .config import NDSL_CONFIG
 from .logging import ndsl_log, ndsl_log_on_rank_0
 from .internal import hmm
 from . import dsl
@@ -49,6 +51,8 @@ from .dsl.dace.orchestration import orchestrate, orchestrate_function
 __all__ = [
     "hmm",
     "dsl",
+    "config",
+    "NDSL_CONFIG",
     "Backend",
     "CubedSphereCommunicator",
     "TileCommunicator",

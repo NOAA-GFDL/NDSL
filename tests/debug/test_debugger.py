@@ -8,6 +8,7 @@ import yaml
 from ndsl import NDSLRuntime
 from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
+from ndsl.config import NDSL_CONFIG
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
@@ -39,6 +40,7 @@ def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
 
     with monkeypatch.context() as context:
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        NDSL_CONFIG.reload()
         debugger = debug_config._set_debugger_from_config()
 
         assert isinstance(debugger, Debugger)

@@ -1,5 +1,4 @@
 import copy
-import os
 import sys
 from typing import Any
 
@@ -7,6 +6,7 @@ from dace.frontend.python.parser import DaceProgram
 
 from ndsl import OptimizationConfig, ndsl_log
 from ndsl.comm.mpi import MPI
+from ndsl.config import NDSL_CONFIG
 from ndsl.dsl.dace.builder.cache import get_sdfg_path_from_cache
 from ndsl.dsl.dace.builder.optimize import optimize_full_program_sdfg
 from ndsl.dsl.dace.builder.parse import parse_sdfg
@@ -36,7 +36,7 @@ def get_dace_executable(
 
     mode = config.get_orchestrate()
     is_compiling = config.is_compiling()
-    unsafe_mode = os.getenv("NDSL_UNSAFE_MODE", "False").lower() == "true"
+    unsafe_mode = NDSL_CONFIG.UNSAFE_MODE
 
     if mode == DaCeOrchestration.Run:
         with DaCeProgress(f"Load {dace_program.name} executable..."):

@@ -7,6 +7,7 @@ from typing import Any
 import yaml
 
 from ndsl import Backend
+from ndsl.config import NDSL_CONFIG
 
 
 class OptimizationHint(enum.Enum):
@@ -82,7 +83,7 @@ class OptimizationConfig:
             The default follows loop order of the backend given to `CartesianMerge`.
             """
 
-        enabled: bool = os.getenv("NDSL_STREE_OPT", "False").lower() == "true"
+        enabled: bool = NDSL_CONFIG.STREE_OPT
         """Enable Schedule Tree transformations."""
 
         # TODO: Is it safe? Deactivate by default for now
@@ -132,7 +133,7 @@ class OptimizationConfig:
 
     @classmethod
     def get_default(cls) -> "OptimizationConfig":
-        config_filename = pathlib.Path(os.getenv("NDSL_OPTIMIZATION_CONFIG", "None"))
+        config_filename = pathlib.Path(NDSL_CONFIG.OPTIMIZATION_CONFIG)
         if not config_filename.exists():
             return OptimizationConfig()
 

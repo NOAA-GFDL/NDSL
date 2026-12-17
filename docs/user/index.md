@@ -10,9 +10,27 @@ See our [quickstart guide](../install_ndsl.md) on how to get up and running.
 
 NDSL tries to have sensible defaults. In cases you want tweak something, here are some pointers:
 
+### Configuration file
+
+All NDSL options can be set through environment variables, or centralized in a yaml file.
+The yaml file is looked up at the path given by the `NDSL_CONFIG` environment variable, or as
+`ndsl_config.yaml` in the current working directory. Everything is resolved once at load time
+into `ndsl.config.NDSL_CONFIG`; environment variables take precedence over the yaml file,
+which takes precedence over the built-in defaults. Call `NDSL_CONFIG.reload()` to re-resolve
+after changing the environment at runtime. Options are read as attributes of `NDSL_CONFIG`
+under their internal name, e.g. `NDSL_CONFIG.OPTIMIZATION_CONFIG`, while the environment
+variable and yaml key keep the external name (`NDSL_OPTIMIZATION_CONFIG`).
+See `ndsl_config.example.yaml` at the repository root for the full list of options.
+
+```yaml
+# ndsl_config.yaml
+LOGLEVEL: debug
+ORCHESTRATION_BUILD_MODE: BuildAndRun
+```
+
 ### Literal precision (float/int)
 
-Unspecified integer and floating point literals (e.g. `42` and `3.1415`) default to 64-bit precision. This can be changed with the environment variable `NDSL_LITERAL_PRECISION`.
+Unspecified integer and floating point literals (e.g. `42` and `3.1415`) default to 64-bit precision. This can be changed with the `NDSL_LITERAL_PRECISION` option (environment variable or yaml file, see above).
 
 For mixed precision code, you can specify the "hard coded" precision with type hints and casts, e.g.
 
@@ -32,7 +50,7 @@ with computation(PARALLEL), interval(...):
 
 ### Full program optimizer
 
-The behavior of the full program optimizer is controlled by `FV3_DACEMODE`. Valid values are:
+The behavior of the full program optimizer is controlled by `ORCHESTRATION_BUILD_MODE`. Valid values are:
 
 `Python`
 

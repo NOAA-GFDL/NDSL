@@ -49,7 +49,8 @@ dependencies = [
   "matplotlib",  # for plotting in boilerplate
   "cartopy",  # for plotting in ndsl.viz
   "pytest-subtests",  # for translate tests
-  "dacite"  # for state
+  "dacite",  # for state
+  "pyyaml"  # yaml configuration file loader (ndsl.config)
 ]
 dynamic = ["version"]
 license = "Apache-2.0"

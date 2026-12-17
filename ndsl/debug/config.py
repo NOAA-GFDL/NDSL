@@ -1,8 +1,8 @@
 """
 This module provides configuration for the global debugger via `get_debugger`.
 
-When loading, the configuration will be searched in the global environment variable
-`NDSL_DEBUG_CONFIG`. Configuration is a yaml file of the shape
+When loading, the path to the configuration file is resolved through `ndsl.config`.
+The configuration file is a yaml file of the shape
 
 ```yaml
 control:
@@ -41,21 +41,22 @@ import yaml
 
 from ndsl import ndsl_log
 from ndsl.comm.mpi import MPIComm
+from ndsl.config import NDSL_CONFIG
 from ndsl.debug.debugger import Debugger
 
 
 def _set_debugger_from_config() -> Debugger | None:
-    config = os.getenv("NDSL_DEBUG_CONFIG", "")
-    if not os.path.exists(config):
-        if config != "":
+    config_path = NDSL_CONFIG.DEBUG_CONFIG
+    if not os.path.exists(config_path):
+        if config_path != "":
             warnings.warn(
-                f"NDSL_DEBUG_CONFIG set but path {config} does not exists",
+                f"NDSL_DEBUG_CONFIG set but path {config_path} does not exists",
                 RuntimeWarning,
                 stacklevel=2,
             )
         return None
 
-    with open(config) as file:
+    with open(config_path) as file:
         config_dict = yaml.load(file.read(), Loader=yaml.SafeLoader)
 
     debugger = Debugger(rank=MPIComm().Get_rank(), **config_dict)
@@ -79,5 +80,6 @@ def get_debugger(*, force_reload: bool = False) -> Debugger | None:
     """
     if force_reload:
         global _ndsl_debugger
+        NDSL_CONFIG.reload()
         _ndsl_debugger = _set_debugger_from_config()
     return _ndsl_debugger
