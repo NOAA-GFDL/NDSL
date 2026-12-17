@@ -215,11 +215,11 @@ def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) 
 
 
 def non_negative(field) -> bool:
-    """Example custom catcher: catch negative values in a given field."""
+    """Example custom catch: catch negative values in a given field."""
     return (field[:] < 0).any()
 
 
-def test_custom_catcher_apply_custom_condition_on_named_field(
+def test_custom_catch_apply_custom_condition_on_named_field(
     tmp_path: Path, monkeypatch
 ) -> None:
     old_value = os.environ.get("NDSL_DEBUG_CONFIG")
@@ -228,7 +228,7 @@ def test_custom_catcher_apply_custom_condition_on_named_field(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "catcher": {
+                "catch": {
                     "custom": [{"fields": ["B"], "catch": f"{__name__}.non_negative"}]
                 },
             }
@@ -239,7 +239,7 @@ def test_custom_catcher_apply_custom_condition_on_named_field(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.catcher._resolved_custom_catchers) == 1
+        assert len(debugger.catch._resolved_custom_catches) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -259,28 +259,28 @@ def test_custom_catcher_apply_custom_condition_on_named_field(
             negate, compute_dims=(I_DIM, J_DIM, K_DIM)
         )
 
-        with pytest.raises(RuntimeError, match="Custom catcher failed for field 'B'"):
+        with pytest.raises(RuntimeError, match="Custom catch failed for field 'B'"):
             stencil(A_, B_)
 
     restore_debugger(old_value)
 
 
 def catch_negative_sum_of_two_fields(a, b) -> bool:
-    """Two-argument custom catcher: True when the sum of both fields is negative anywhere."""
+    """Two-argument custom catch: True when the sum of both fields is negative anywhere."""
     return ((a[:] + b[:]) < 0).any()
 
 
-def test_custom_catcher_multiple_fields_run_independently(
+def test_custom_catch_multiple_fields_run_independently(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """A one-argument catcher listed on several fields runs on each of them (OR)."""
+    """A one-argument catch listed on several fields runs on each of them (OR)."""
     old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "catcher": {
+                "catch": {
                     "custom": [
                         {
                             "fields": ["A", "B"],
@@ -296,7 +296,7 @@ def test_custom_catcher_multiple_fields_run_independently(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.catcher._resolved_custom_catchers) == 1
+        assert len(debugger.catch._resolved_custom_catches) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -317,7 +317,7 @@ def test_custom_catcher_multiple_fields_run_independently(
         )
 
         # A stays positive but B becomes negative: the check must fire on B.
-        with pytest.raises(RuntimeError, match="Custom catcher failed for field 'B'"):
+        with pytest.raises(RuntimeError, match="Custom catch failed for field 'B'"):
             stencil(A_, B_)
 
     restore_debugger(old_value)
@@ -326,14 +326,14 @@ def test_custom_catcher_multiple_fields_run_independently(
 def test_field_checks_two_field_combination_runs_on_strict_pair(
     tmp_path: Path, monkeypatch
 ) -> None:
-    """A two-argument custom catcher listed on two fields runs once on the pair (AND)."""
+    """A two-argument custom catch listed on two fields runs once on the pair (AND)."""
     old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
                 "save": {"dir_name": str(tmp_path), "save_all": True},
-                "catcher": {
+                "catch": {
                     "custom": [
                         {
                             "fields": ["A", "B"],
@@ -349,7 +349,7 @@ def test_field_checks_two_field_combination_runs_on_strict_pair(
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert len(debugger.catcher._resolved_custom_catchers) == 1
+        assert len(debugger.catch._resolved_custom_catches) == 1
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,
@@ -369,23 +369,23 @@ def test_field_checks_two_field_combination_runs_on_strict_pair(
             negate, compute_dims=(I_DIM, J_DIM, K_DIM)
         )
 
-        # A + B = 1 - 2 = -1 < 0: the pair triggers the catcher even though
+        # A + B = 1 - 2 = -1 < 0: the pair triggers the catch even though
         # neither field alone would satisfy a single-field condition here.
         with pytest.raises(
-            RuntimeError, match=r"Custom catcher failed for fields \['A', 'B'\]"
+            RuntimeError, match=r"Custom catch failed for fields \['A', 'B'\]"
         ):
             stencil(A_, B_)
 
     restore_debugger(old_value)
 
 
-def test_custom_catcher_two_field_combination_passes_when_pair_is_clean(
+def test_custom_catch_two_field_combination_passes_when_pair_is_clean(
     tmp_path: Path,
 ) -> None:
-    """The two-argument catcher must not fire when the combination is clean."""
-    from ndsl.debug.debugger import CatcherConfig
+    """The two-argument catch must not fire when the combination is clean."""
+    from ndsl.debug.debugger import CatchConfig
 
-    catcher = CatcherConfig(
+    catch = CatchConfig(
         custom=[
             {
                 "fields": ["A", "B"],
@@ -393,22 +393,22 @@ def test_custom_catcher_two_field_combination_passes_when_pair_is_clean(
             }
         ]
     )
-    assert len(catcher._resolved_custom_catchers) == 1
+    assert len(catch._resolved_custom_catches) == 1
 
-    debugger = Debugger(catcher=catcher, save={"dir_name": str(tmp_path)}, rank=0)
+    debugger = Debugger(catch=catch, save={"dir_name": str(tmp_path)}, rank=0)
     a = np.ones((2, 2, 2))
     b = np.zeros((2, 2, 2))
     # A + B is never negative: no error expected.
-    debugger.custom_catcher({"A": a, "B": b}, "StencilX")
+    debugger.custom_catch({"A": a, "B": b}, "StencilX")
 
 
-def test_custom_catcher_two_field_combination_skipped_when_field_missing(
+def test_custom_catch_two_field_combination_skipped_when_field_missing(
     tmp_path: Path,
 ) -> None:
-    """A combination catcher requires all listed fields in the same call."""
-    from ndsl.debug.debugger import CatcherConfig
+    """A combination catch requires all listed fields in the same call."""
+    from ndsl.debug.debugger import CatchConfig
 
-    catcher = CatcherConfig(
+    catch = CatchConfig(
         custom=[
             {
                 "fields": ["A", "B"],
@@ -416,18 +416,18 @@ def test_custom_catcher_two_field_combination_skipped_when_field_missing(
             }
         ]
     )
-    debugger = Debugger(catcher=catcher, save={"dir_name": str(tmp_path)}, rank=0)
+    debugger = Debugger(catch=catch, save={"dir_name": str(tmp_path)}, rank=0)
     # B is absent: the combination check must be skipped, not crash.
-    debugger.custom_catcher({"A": -np.ones((2, 2, 2))}, "StencilX")
+    debugger.custom_catch({"A": -np.ones((2, 2, 2))}, "StencilX")
 
 
-def test_nan_catcher_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
+def test_nan_catch_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
     old_value = os.environ.get("NDSL_DEBUG_CONFIG")
     config_path = tmp_path / "ndsl_debug_config.yaml"
     config_path.write_text(
         yaml.dump(
             {
-                "catcher": {"nan": True, "inf": True},
+                "catch": {"nan": True, "inf": True},
                 "save": {"dir_name": str(tmp_path), "save_all": True},
             }
         )
@@ -437,8 +437,8 @@ def test_nan_catcher_catches_division_by_zero(tmp_path: Path, monkeypatch) -> No
         context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
-        assert debugger.catcher.nan is True
-        assert debugger.catcher.inf is True
+        assert debugger.catch.nan is True
+        assert debugger.catch.inf is True
 
         stencil_factory, quantity_factory = get_factories_single_tile(
             nx=5,

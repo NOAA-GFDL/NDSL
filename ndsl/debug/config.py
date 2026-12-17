@@ -18,17 +18,17 @@ save:
     track_parameter_by_name:
         - name_of_variable
     save_all: False
-catcher:
+catch:
     nan: False
     inf: True
     custom:
-        # One-argument catcher: catch bad values in `delp`
+        # One-argument catch: catch bad values in `delp`
         - fields: [delp]
           catch: my_module.bad_value
-        # One-argument catcher: catch bad values in `delp`, then catch bad values in `u`
+        # One-argument catch: catch bad values in `delp`, then catch bad values in `u`
         - fields: [delp, u]
           catch: my_module.bad_value
-        # Two-argument catcher: catch bad values in the strict combination of `delp` and `u`
+        # Two-argument catch: catch bad values in the strict combination of `delp` and `u`
         - fields: [delp, u]
           catch: my_module.catch_bad_delp_and_u_combination
 ```

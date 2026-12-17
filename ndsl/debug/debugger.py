@@ -59,22 +59,22 @@ def _check_arity(check: Callable[..., Any]) -> int:
 
 
 @dataclasses.dataclass
-class CatcherConfig:
+class CatchConfig:
     """Sub-configuration for catching NaNs, Inf or custom conditions after each write.
 
     Example YAML:
 
-        catcher:
+        catch:
             nan: False
             inf: True
             custom:
-                # One-argument catcher: catch bad values in `delp`
+                # One-argument catch: catch bad values in `delp`
                 - fields: [delp]
                   catch: my_module.bad_value
-                # One-argument catcher: catch bad values in `delp`, then catch bad values in `u`
+                # One-argument catch: catch bad values in `delp`, then catch bad values in `u`
                 - fields: [delp, u]
                   catch: my_module.bad_value
-                # Two-argument catcher: catch bad values in the strict combination of `delp` and `u`
+                # Two-argument catch: catch bad values in the strict combination of `delp` and `u`
                 - fields: [delp, u]
                   catch: my_module.catch_bad_delp_and_u_combination
     """
@@ -87,7 +87,7 @@ class CatcherConfig:
 
     custom: list[dict] = dataclasses.field(default_factory=list)
     """
-    Custom field catcher, e.g. `[{"fields": ["delp"], "catch": "my_mod.negative_value"}]`.
+    Custom field catch, e.g. `[{"fields": ["delp"], "catch": "my_mod.negative_value"}]`.
 
     Each `catch` is an import path to a callable whose behavior depends on its
     number of positional parameters:
@@ -101,30 +101,30 @@ class CatcherConfig:
     When a catch returns True, the data is dumped and a RuntimeError is raised."""
 
     # Runtime data
-    _resolved_custom_catchers: list[tuple[list[str], Callable[..., bool], int]] = (
+    _resolved_custom_catches: list[tuple[list[str], Callable[..., bool], int]] = (
         dataclasses.field(default_factory=list)
     )
 
     def __post_init__(self) -> None:
-        for catcher in self.custom:
-            fields = list(catcher.get("fields", []))
-            catch_path = catcher.get("catch", "")
+        for custom_catch in self.custom:
+            fields = list(custom_catch.get("fields", []))
+            catch_path = custom_catch.get("catch", "")
             try:
                 module_path, func_name = catch_path.rsplit(".", 1)
                 catch_func = getattr(importlib.import_module(module_path), func_name)
             except (ValueError, ImportError, AttributeError) as e:
                 ndsl_log.error(
-                    f"[Debugger] Cannot load custom catcher '{catch_path}': {e}"
+                    f"[Debugger] Cannot load custom catch '{catch_path}': {e}"
                 )
                 continue
             arity = _check_arity(catch_func)
             if arity < 1 or (arity > 1 and len(fields) != arity) or not fields:
                 ndsl_log.error(
-                    f"[Debugger] Custom catcher '{catch_path}' expects {arity} "
+                    f"[Debugger] Custom catch '{catch_path}' expects {arity} "
                     f"argument(s) but {len(fields)} field(s) were given: {fields}"
                 )
                 continue
-            self._resolved_custom_catchers.append((fields, catch_func, arity))
+            self._resolved_custom_catches.append((fields, catch_func, arity))
 
 
 @dataclasses.dataclass
@@ -193,7 +193,7 @@ class Debugger:
 
     - Automatic data save (`st:X` backends only)
     - Track field(s) by name
-    - Catch NaN, Inf or run custom value catcher (`st:X` backend only except NaN check)
+    - Catch NaN, Inf or run custom value catch (`st:X` backend only except NaN check)
     - Restrict application to rank, compute domain only, or delay saving until a call threshold has been reached.
     """
 
@@ -204,8 +204,8 @@ class Debugger:
     save: SaveConfig = dataclasses.field(default_factory=SaveConfig)
     """Options for saving data."""
 
-    catcher: CatcherConfig = dataclasses.field(default_factory=CatcherConfig)
-    """Options for catching NaNs, Inf or configure custom value catcher."""
+    catch: CatchConfig = dataclasses.field(default_factory=CatchConfig)
+    """Options for catching NaNs, Inf or configure custom value catch."""
 
     # Runtime data
     rank: int = -1
@@ -218,8 +218,8 @@ class Debugger:
             self.control = ControlConfig(**self.control)
         if isinstance(self.save, dict):
             self.save = SaveConfig(**self.save)
-        if isinstance(self.catcher, dict):
-            self.catcher = CatcherConfig(**self.catcher)
+        if isinstance(self.catch, dict):
+            self.catch = CatchConfig(**self.catch)
 
     def _to_xarray(self, data: Any, name: str | None) -> xr.DataArray:
         if isinstance(data, Quantity):
@@ -336,9 +336,9 @@ class Debugger:
         Catch NaN and Inf values in all fields of a stencil call.
 
         If any are found, save the data on disk and raise a RuntimeError.
-        Controlled by the `catcher.nan` / `catcher.inf` options.
+        Controlled by the `catch.nan` / `catch.inf` options.
         """
-        if not (self.catcher.nan or self.catcher.inf):
+        if not (self.catch.nan or self.catch.inf):
             return
 
         for name, data in data_as_dict.items():
@@ -350,14 +350,14 @@ class Debugger:
                 continue
             if arr.dtype.kind != "f":
                 continue
-            if self.catcher.nan and bool((arr != arr).any()):
+            if self.catch.nan and bool((arr != arr).any()):
                 self._save_on_disk(
                     data_as_dict, f"NaN_{savename}", 0, False, "C", self.step
                 )
                 raise RuntimeError(
                     f"[Debugger] NaN detected in field '{name}' in '{savename}'\n"
                 )
-            if self.catcher.inf and bool(
+            if self.catch.inf and bool(
                 ((arr == float("inf")) | (arr == float("-inf"))).any()
             ):
                 self._save_on_disk(
@@ -367,17 +367,17 @@ class Debugger:
                     f"[Debugger] Inf detected in field '{name}' in '{savename}'\n"
                 )
 
-    def run_catcher(self, data_as_dict: dict, savename: str) -> None:
-        """Run all enabled catcher (NaN/Inf and custom value catcher)."""
+    def run_catch(self, data_as_dict: dict, savename: str) -> None:
+        """Run all enabled catch (NaN/Inf and custom value catch)."""
         if not self.control.can_run(self.rank):
             return
         self.catch_nan_and_inf(data_as_dict, savename)
-        self.custom_catcher(data_as_dict, savename)
+        self.custom_catch(data_as_dict, savename)
 
-    def custom_catcher(self, data_as_dict: dict, savename: str) -> None:
+    def custom_catch(self, data_as_dict: dict, savename: str) -> None:
         """Apply user-configured catch functions to the matching fields.
 
-        Each `catcher.custom` entry binds a list of field names to a
+        Each `catch.custom` entry binds a list of field names to a
         callable (given as an import path in the config). The callable's arity
         selects the semantics:
 
@@ -387,10 +387,10 @@ class Debugger:
           strict combination of the listed fields (AND semantics, e.g. `delp`
           and `u`), requiring all of them to be present in the same call.
 
-        When a catcher returns True, the data is dumped and a RuntimeError is
+        When a catch returns True, the data is dumped and a RuntimeError is
         raised.
         """
-        for fields, catch, arity in self.catcher._resolved_custom_catchers:
+        for fields, catch, arity in self.catch._resolved_custom_catches:
             if arity > 1:
                 # Strict combination: every listed field must be present.
                 if any(data_as_dict.get(name) is None for name in fields):
@@ -398,10 +398,10 @@ class Debugger:
                 args = [data_as_dict[name] for name in fields]
                 if catch(*args):
                     self._save_on_disk(
-                        data_as_dict, f"Catcher_{savename}", 0, False, "F", self.step
+                        data_as_dict, f"Catch_{savename}", 0, False, "F", self.step
                     )
                     raise RuntimeError(
-                        f"[Debugger] Custom catcher failed for fields {fields} "
+                        f"[Debugger] Custom catch failed for fields {fields} "
                         f"in '{savename}'\n"
                     )
                 continue
@@ -412,8 +412,8 @@ class Debugger:
                     continue
                 if catch(data):
                     self._save_on_disk(
-                        data_as_dict, f"Catcher_{savename}", 0, False, "F", self.step
+                        data_as_dict, f"Catch_{savename}", 0, False, "F", self.step
                     )
                     raise RuntimeError(
-                        f"[Debugger] Custom catcher failed for field '{name}' in '{savename}'\n"
+                        f"[Debugger] Custom catch failed for field '{name}' in '{savename}'\n"
                     )

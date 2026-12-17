@@ -1,6 +1,6 @@
 from .config import get_debugger
 from .debugger import (
-    CatcherConfig,
+    CatchConfig,
     ControlConfig,
     Debugger,
     DebuggerStartFrom,
@@ -10,7 +10,7 @@ from .debugger import (
 __all__ = [
     "get_debugger",
     "DebuggerStartFrom",
-    "CatcherConfig",
+    "CatchConfig",
     "SaveConfig",
     "ControlConfig",
     "Debugger",

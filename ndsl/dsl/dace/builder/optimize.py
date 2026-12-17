@@ -22,7 +22,7 @@ from ndsl import Backend, OptimizationConfig, ndsl_log
 from ndsl.debug import get_debugger
 from ndsl.dsl.dace.builder.cache import BuildInfo
 from ndsl.dsl.dace.builder.stree import CPUPipeline, GPUPipeline, StreePipeline
-from ndsl.dsl.dace.builder.stree.optimizations import add_nan_catcher
+from ndsl.dsl.dace.builder.stree.optimizations import add_nan_catch
 from ndsl.dsl.dace.builder.stree.optimizations.kernelize_maps import kernalize
 from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.dsl.dace.hardware_config import get_gpu_hardware_defaults
@@ -444,12 +444,12 @@ def optimize_full_program_sdfg(
     debugger = get_debugger()
     if debugger:
         with DaCeProgress("Tooling the SDFG for debug"):
-            if debugger.catcher.nan:
+            if debugger.catch.nan:
                 with DaCeProgress("Schedule Tree: generate from SDFG"):
                     stree = parsed_sdfg.as_schedule_tree()
 
-                with DaCeProgress("Insert NaN catcher after every write"):
-                    add_nan_catcher(stree)
+                with DaCeProgress("Insert NaN catch after every write"):
+                    add_nan_catch(stree)
 
                 with DaCeProgress("Schedule Tree: go back to SDFG"):
                     parsed_sdfg = _tree_as_sdfg(stree)
