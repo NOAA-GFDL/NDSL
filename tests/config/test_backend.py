@@ -1,7 +1,7 @@
 import pytest
 
 from ndsl import Backend
-from ndsl.config import BackendLoopOrder
+from ndsl.backend import BackendLoopOrder
 
 
 def test_backend_building() -> None:

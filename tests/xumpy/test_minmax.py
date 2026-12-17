@@ -1,7 +1,7 @@
 import numpy as np
 
 from ndsl import xumpy as xp
-from ndsl.config import Backend
+from ndsl.backend import Backend
 
 
 def test_minmax():

@@ -16,7 +16,7 @@ from ndsl import (
     Quantity,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.optional_imports import cupy as cp
 from ndsl.performance import Timer

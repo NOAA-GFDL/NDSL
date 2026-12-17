@@ -10,7 +10,7 @@ from ndsl import (
     Quantity,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import (
     HORIZONTAL_DIMS,
     I_DIM,

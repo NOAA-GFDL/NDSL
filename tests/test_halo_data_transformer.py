@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 
 from ndsl import HaloExchangeSpec, Quantity
+from ndsl.backend import Backend
 from ndsl.buffer import Buffer
 from ndsl.comm import _boundary_utils
-from ndsl.config import Backend
 from ndsl.constants import (
     EAST,
     I_DIM,

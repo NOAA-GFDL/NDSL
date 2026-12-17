@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from ndsl.config.backend import Backend
+from ndsl.backend import Backend
 from ndsl.optional_imports import cupy
 
 if cupy is None:

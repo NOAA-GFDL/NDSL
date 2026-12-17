@@ -7,8 +7,8 @@ from typing import Any, Protocol
 import numpy as np
 
 from ndsl import ndsl_log
+from ndsl.backend import Backend
 from ndsl.comm.comm_abc import Comm
-from ndsl.config import Backend
 from ndsl.optional_imports import cupy as cp
 from ndsl.performance.report import (
     Report,

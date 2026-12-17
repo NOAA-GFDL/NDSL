@@ -3,7 +3,7 @@ from copy import deepcopy
 from dace.sdfg.analysis.schedule_tree import treenodes as tn
 
 from ndsl import Backend, ndsl_log
-from ndsl.config import BackendLoopOrder
+from ndsl.backend import BackendLoopOrder
 from ndsl.dsl.dace.builder.stree.common import (
     AxisIterator,
     is_axis_map,

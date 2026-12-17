@@ -9,11 +9,11 @@ from ndsl import (
     StencilFactory,
     stencils,
 )
+from ndsl.backend import Backend
 from ndsl.boilerplate import (
     get_factories_single_tile,
     get_factories_single_tile_orchestrated,
 )
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.typing import Float, FloatField
 from ndsl.stencils.basic_operations import copy

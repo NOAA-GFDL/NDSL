@@ -9,7 +9,7 @@ from ndsl import (
     StencilConfig,
     StencilFactory,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import PARALLEL, computation, horizontal, interval, region
 from ndsl.dsl.gt4py_utils import make_storage_from_shape

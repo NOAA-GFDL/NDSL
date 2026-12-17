@@ -5,8 +5,8 @@ from dace.sdfg.analysis.schedule_tree import treenodes as tn
 from dace.sdfg.state import LoopRegion
 
 from ndsl import OptimizationConfig, QuantityFactory, StencilFactory, orchestrate
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile_orchestrated
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.gt4py import FORWARD, PARALLEL, K, computation, interval
 from ndsl.dsl.optimization_config import OptimizationHint, OptimizationOption
