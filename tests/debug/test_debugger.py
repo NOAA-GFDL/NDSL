@@ -11,7 +11,8 @@ from ndsl.config import CONFIG_ENV_VAR, NDSL_CONFIG
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
-from ndsl.debug.debugger import Debugger, DebuggerStartFrom, SaveConfig
+from ndsl.debug.config import DebuggerStartFrom, SaveConfig
+from ndsl.debug.debugger import Debugger
 from ndsl.dsl.gt4py import PARALLEL, computation, interval, log
 from ndsl.dsl.typing import FloatField
 from tests.debug import restore_debugger, write_debug_config
@@ -379,7 +380,7 @@ def test_custom_catch_two_field_combination_passes_when_pair_is_clean(
     tmp_path: Path,
 ) -> None:
     """The two-argument catch must not fire when the combination is clean."""
-    from ndsl.debug.debugger import CatchConfig
+    from ndsl.debug.config import CatchConfig
 
     catch = CatchConfig(
         custom=[
@@ -402,7 +403,7 @@ def test_custom_catch_two_field_combination_skipped_when_field_missing(
     tmp_path: Path,
 ) -> None:
     """A combination catch requires all listed fields in the same call."""
-    from ndsl.debug.debugger import CatchConfig
+    from ndsl.debug.config import CatchConfig
 
     catch = CatchConfig(
         custom=[
