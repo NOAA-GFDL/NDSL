@@ -4,8 +4,9 @@ Centralized configuration for NDSL.
 Everything is resolved once, at load time, into the global `NDSL_CONFIG` instance
 of `Config`.
 
-Configuration entries can have an environement variable associated to them that will override
-the file.
+Scalar configuration entries can have an environment variable associated to them that will
+override the file. Section entries (`ConfigSection`) have no environment variable: the yaml
+file is the single source of truth for them.
 
 Resolution order, highest precedence first:
 1. The environment variable itself.
@@ -15,14 +16,26 @@ Resolution order, highest precedence first:
 3. The default declared in the option's `ReadOnlyOption`.
 
 
-The YAML file is a flat mapping of environment variable names to values, e.g.:
+The YAML file holds scalar options as a flat mapping of environment variable names to
+values, plus one key per section option (named after the internal option) whose value
+is a nested mapping kept in its native yaml types, e.g.:
 
 ```yaml
 NDSL_LOGLEVEL: debug
 NDSL_LITERAL_PRECISION: "64"
 ORCHESTRATION_BUILD_MODE: BuildAndRun
 NDSL_VERBOSE_ORCHESTRATION: true
+OPTIMIZATION:
+  stree:
+    enabled: true
+    kernelize: true
+DEBUG:
+  save: {dir_name: ./debug_out, save_all: true}
+  catch: {nan: true, inf: true}
 ```
+
+Section options (`ConfigSection`, e.g. `OPTIMIZATION`, `DEBUG`) have no environment
+variable: the yaml file is the single source of truth for them.
 
 Call `NDSL_CONFIG.reload()` to re-resolve everything, e.g. after changing
 `NDSL_CONFIG` or an option environment variable at runtime.
@@ -30,14 +43,12 @@ Call `NDSL_CONFIG.reload()` to re-resolve everything, e.g. after changing
 
 from __future__ import annotations
 
-import logging
 import os
+import warnings
 from pathlib import Path
 from typing import Any, TypeVar, overload
 
 import yaml
-
-_logger = logging.getLogger(__name__)
 
 CONFIG_ENV_VAR = "NDSL_CONFIG"
 """Environment variable pointing to the yaml configuration file."""
@@ -82,11 +93,36 @@ class ReadOnlyOption[T]:
         return instance.__dict__.get("_resolved", {}).get(self.name, self.default)
 
     def __set__(self, instance: Config, value: T) -> None:
-        raise AttributeError(
-            f"'{self.name}' is a read-only configuration option (env var "
-            f"'{self.env_var}'). Set the environment variable or the yaml file, "
-            f"then call reload()."
-        )
+        if self.env_var:
+            hint = (
+                f" (env var '{self.env_var}'). Set the environment variable or "
+                f"the yaml file, then call reload()."
+            )
+        else:
+            hint = " (yaml section). Set it in the yaml file, then call reload()."
+        raise AttributeError(f"'{self.name}' is a read-only configuration option{hint}")
+
+
+class ConfigSection(ReadOnlyOption[dict | None]):
+    """Definition of a mapping-valued configuration option (a yaml "section").
+
+    Declared like a `ReadOnlyOption` of type `dict`, but its yaml key is the
+    internal option name (e.g. `OPTIMIZATION:`) and its value a nested mapping,
+    kept in its native yaml types (no string coercion). Sections have no
+    environment variable: the yaml file is the single source of truth for them.
+    A `default` of `None` means "unset" (used to switch a feature off unless
+    configured), an empty dict means "on, with the consumer's defaults".
+    """
+
+    def __init__(self, *, default: dict | None) -> None:
+        if default is not None and not isinstance(default, dict):
+            raise TypeError(
+                f"ConfigSection: default {default!r} must be a dict or None."
+            )
+        self.type: type = dict
+        self.default: dict | None = default
+        self.env_var: str = ""
+        self.name: str = ""
 
 
 def _find_config_file() -> Path | None:
@@ -95,8 +131,10 @@ def _find_config_file() -> Path | None:
         path = Path(env_path)
         if path.is_file():
             return path
-        _logger.warning(
-            f"{CONFIG_ENV_VAR} is set but '{env_path}' is not a file, ignoring it."
+        warnings.warn(
+            f"{CONFIG_ENV_VAR} is set but '{env_path}' is not a file, ignoring it.",
+            RuntimeWarning,
+            stacklevel=2,
         )
         return None
     cwd_path = Path.cwd() / DEFAULT_CONFIG_FILENAME
@@ -105,30 +143,53 @@ def _find_config_file() -> Path | None:
     return None
 
 
-def _load_yaml(known_env_vars: set[str]) -> tuple[Path | None, dict[str, str]]:
-    """Load the yaml file, keyed by environment variable name."""
+def _load_yaml(
+    known_env_vars: set[str], known_sections: set[str]
+) -> tuple[Path | None, dict[str, str], dict[str, dict]]:
+    """Load the yaml file.
+
+    Returns the file path, the scalar options keyed by environment variable name
+    (values stringified), and the section options keyed by internal name (values
+    kept as raw mappings).
+    """
     path = _find_config_file()
     if path is None:
-        return None, {}
+        return None, {}, {}
     with path.open("r") as f:
         data = yaml.safe_load(f)
     if data is None:
-        return path, {}
+        return path, {}, {}
     if not isinstance(data, dict):
         raise TypeError(
             f"Invalid NDSL configuration file '{path}': expected a mapping "
             f"of option names to values, got {type(data).__name__}."
         )
-    unknown = sorted(str(k) for k in data if k not in known_env_vars)
+    known = known_env_vars | known_sections
+    unknown = sorted(str(k) for k in data if k not in known)
     if unknown:
-        _logger.warning(
+        # warnings.warn, not ndsl_log: this module loads before ndsl.logging
+        warnings.warn(
             f"Unknown option(s) {unknown} in NDSL configuration file '{path}', "
-            f"valid options are: {sorted(known_env_vars)}."
+            f"valid options are: {sorted(known)}.",
+            RuntimeWarning,
+            stacklevel=3,
         )
-    config = {
-        str(k): str(v) for k, v in data.items() if k in known_env_vars and v is not None
-    }
-    return path, config
+    scalars: dict[str, str] = {}
+    sections: dict[str, dict] = {}
+    for k, v in data.items():
+        if k in known_env_vars:
+            if v is not None:
+                scalars[str(k)] = str(v)
+        elif k in known_sections:
+            if v is None:
+                continue
+            if not isinstance(v, dict):
+                raise TypeError(
+                    f"Invalid NDSL configuration file '{path}': section '{k}' "
+                    f"must be a mapping, got {type(v).__name__}."
+                )
+            sections[str(k)] = v
+    return path, scalars, sections
 
 
 def _convert(hint: type, raw: str) -> Any:
@@ -166,13 +227,13 @@ class Config:
     CONSTANTS = ReadOnlyOption(str, default="UFS", env_var="NDSL_CONSTANTS")
     """Common physical constants. Values are GFDL, UFS and GEOS"""
 
-    DEBUG_CONFIG = ReadOnlyOption(str, default="", env_var="NDSL_DEBUG_CONFIG")
-    """Path to the debugger yaml file, empty means no debugger"""
+    DEBUG = ConfigSection(default=None)
+    """Debugger settings (nested mapping), interpreted by `ndsl.debug`. `None` (the
+    default) means no debugger; the yaml file is the only source for this section."""
 
-    OPTIMIZATION_CONFIG = ReadOnlyOption(
-        str, default="None", env_var="NDSL_OPTIMIZATION_CONFIG"
-    )
-    """Path to the optimization yaml file"""
+    OPTIMIZATION = ConfigSection(default={})
+    """Full-program optimization settings (nested mapping), interpreted by
+    `OptimizationConfig`. The yaml file is the only source for this section."""
 
     STREE_OPT = ReadOnlyOption(bool, default=False, env_var="NDSL_STREE_OPT")
     """Enable experimental schedule tree optimization pipeline"""
@@ -226,23 +287,34 @@ class Config:
         """All declared options as internal name -> `ReadOnlyOption`."""
         return {k: v for k, v in vars(cls).items() if isinstance(v, ReadOnlyOption)}
 
+    @classmethod
+    def sections(cls) -> dict[str, ConfigSection]:
+        """All declared section options as internal name -> `ConfigSection`."""
+        return {k: v for k, v in vars(cls).items() if isinstance(v, ConfigSection)}
+
     def reload(self) -> None:
         """Re-resolve all options: apply all defaults, then the yaml file, then
-        the environment variables that exist."""
+        the environment variables that exist (scalars only; sections come from
+        the yaml file alone)."""
         options = type(self).options()
-        by_env_var = {opt.env_var: name for name, opt in options.items()}
-        path, yaml_config = _load_yaml(set(by_env_var))
-        resolved: dict[str, str] = {
-            name: str(opt.default) for name, opt in options.items()
+        sections = type(self).sections()
+        scalars = {k: v for k, v in options.items() if k not in sections}
+        by_env_var = {opt.env_var: name for name, opt in scalars.items()}
+        path, yaml_scalars, yaml_sections = _load_yaml(set(by_env_var), set(sections))
+        resolved: dict[str, Any] = {
+            name: str(opt.default) for name, opt in scalars.items()
         }
-        for env_var, raw in yaml_config.items():
+        for env_var, raw in yaml_scalars.items():
             resolved[by_env_var[env_var]] = raw
         for env_var, name in by_env_var.items():
             if env_var in os.environ:
                 resolved[name] = os.environ[env_var]
+        for name, opt in sections.items():
+            resolved[name] = yaml_sections.get(name, opt.default)
         self.config_file = path
         self._resolved = {
-            name: _convert(options[name].type, raw) for name, raw in resolved.items()
+            name: (raw if name in sections else _convert(scalars[name].type, raw))
+            for name, raw in resolved.items()
         }
 
 

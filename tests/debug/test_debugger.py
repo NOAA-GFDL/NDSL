@@ -3,43 +3,41 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import yaml
 
 from ndsl import NDSLRuntime
 from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import NDSL_CONFIG
+from ndsl.config import CONFIG_ENV_VAR, NDSL_CONFIG
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
 from ndsl.debug.debugger import Debugger, DebuggerStartFrom, SaveConfig
 from ndsl.dsl.gt4py import PARALLEL, computation, interval, log
 from ndsl.dsl.typing import FloatField
-from tests.debug import restore_debugger
+from tests.debug import restore_debugger, write_debug_config
 
 
 def test_debug_config_loader_reads_yaml(monkeypatch, tmp_path: Path) -> None:
-    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+    old_value = os.environ.get(CONFIG_ENV_VAR)
     config_path = tmp_path / "ndsl_debug_config.yaml"
-    config_path.write_text(
-        yaml.dump(
-            {
-                "control": {
-                    "compute_domain_only": True,
-                    "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
-                },
-                "save": {
-                    "dir_name": str(tmp_path),
-                    "stencils_or_class": ["StencilA"],
-                    "track_parameter_by_name": ["alpha"],
-                    "save_all": False,
-                },
-            }
-        )
+    write_debug_config(
+        config_path,
+        {
+            "control": {
+                "compute_domain_only": True,
+                "save_from": {"ndslruntime_name": "StencilA", "start_from_call": 2},
+            },
+            "save": {
+                "dir_name": str(tmp_path),
+                "stencils_or_class": ["StencilA"],
+                "track_parameter_by_name": ["alpha"],
+                "save_all": False,
+            },
+        },
     )
 
     with monkeypatch.context() as context:
-        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        context.setenv(CONFIG_ENV_VAR, str(config_path))
         NDSL_CONFIG.reload()
         debugger = debug_config._set_debugger_from_config()
 
@@ -123,25 +121,24 @@ def test_debugger_save_from_waits_until_threshold(tmp_path: Path) -> None:
 
 
 def test_ndslruntime_saves_data_for_python_backend(tmp_path: Path, monkeypatch) -> None:
-    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+    old_value = os.environ.get(CONFIG_ENV_VAR)
 
     # Set configuration to be read by the global debugger
     config_path = tmp_path / "ndsl_debug_config.yaml"
-    config_path.write_text(
-        yaml.dump(
-            {
-                "save": {
-                    "dir_name": str(tmp_path),
-                    "stencils_or_class": ["DebugCode", "OtherStencil"],
-                    "track_parameter_by_name": ["A", "B"],
-                    "save_all": True,
-                },
-            }
-        )
+    write_debug_config(
+        config_path,
+        {
+            "save": {
+                "dir_name": str(tmp_path),
+                "stencils_or_class": ["DebugCode", "OtherStencil"],
+                "track_parameter_by_name": ["A", "B"],
+                "save_all": True,
+            },
+        },
     )
 
     with monkeypatch.context() as context:
-        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        context.setenv(CONFIG_ENV_VAR, str(config_path))
         debugger = get_debugger(force_reload=True)
 
         stencil_factory, quantity_factory = get_factories_single_tile(
@@ -224,21 +221,20 @@ def non_negative(field) -> bool:
 def test_custom_catch_apply_custom_condition_on_named_field(
     tmp_path: Path, monkeypatch
 ) -> None:
-    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+    old_value = os.environ.get(CONFIG_ENV_VAR)
     config_path = tmp_path / "ndsl_debug_config.yaml"
-    config_path.write_text(
-        yaml.dump(
-            {
-                "save": {"dir_name": str(tmp_path), "save_all": True},
-                "catch": {
-                    "custom": [{"fields": ["B"], "catch": f"{__name__}.non_negative"}]
-                },
-            }
-        )
+    write_debug_config(
+        config_path,
+        {
+            "save": {"dir_name": str(tmp_path), "save_all": True},
+            "catch": {
+                "custom": [{"fields": ["B"], "catch": f"{__name__}.non_negative"}]
+            },
+        },
     )
 
     with monkeypatch.context() as context:
-        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        context.setenv(CONFIG_ENV_VAR, str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
         assert len(debugger.catch._resolved_custom_catches) == 1
@@ -276,26 +272,25 @@ def test_custom_catch_multiple_fields_run_independently(
     tmp_path: Path, monkeypatch
 ) -> None:
     """A one-argument catch listed on several fields runs on each of them (OR)."""
-    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+    old_value = os.environ.get(CONFIG_ENV_VAR)
     config_path = tmp_path / "ndsl_debug_config.yaml"
-    config_path.write_text(
-        yaml.dump(
-            {
-                "save": {"dir_name": str(tmp_path), "save_all": True},
-                "catch": {
-                    "custom": [
-                        {
-                            "fields": ["A", "B"],
-                            "catch": f"{__name__}.non_negative",
-                        }
-                    ]
-                },
-            }
-        )
+    write_debug_config(
+        config_path,
+        {
+            "save": {"dir_name": str(tmp_path), "save_all": True},
+            "catch": {
+                "custom": [
+                    {
+                        "fields": ["A", "B"],
+                        "catch": f"{__name__}.non_negative",
+                    }
+                ]
+            },
+        },
     )
 
     with monkeypatch.context() as context:
-        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        context.setenv(CONFIG_ENV_VAR, str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
         assert len(debugger.catch._resolved_custom_catches) == 1
@@ -329,26 +324,25 @@ def test_field_checks_two_field_combination_runs_on_strict_pair(
     tmp_path: Path, monkeypatch
 ) -> None:
     """A two-argument custom catch listed on two fields runs once on the pair (AND)."""
-    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+    old_value = os.environ.get(CONFIG_ENV_VAR)
     config_path = tmp_path / "ndsl_debug_config.yaml"
-    config_path.write_text(
-        yaml.dump(
-            {
-                "save": {"dir_name": str(tmp_path), "save_all": True},
-                "catch": {
-                    "custom": [
-                        {
-                            "fields": ["A", "B"],
-                            "catch": f"{__name__}.catch_negative_sum_of_two_fields",
-                        }
-                    ]
-                },
-            }
-        )
+    write_debug_config(
+        config_path,
+        {
+            "save": {"dir_name": str(tmp_path), "save_all": True},
+            "catch": {
+                "custom": [
+                    {
+                        "fields": ["A", "B"],
+                        "catch": f"{__name__}.catch_negative_sum_of_two_fields",
+                    }
+                ]
+            },
+        },
     )
 
     with monkeypatch.context() as context:
-        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        context.setenv(CONFIG_ENV_VAR, str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
         assert len(debugger.catch._resolved_custom_catches) == 1
@@ -424,19 +418,18 @@ def test_custom_catch_two_field_combination_skipped_when_field_missing(
 
 
 def test_nan_catch_catches_division_by_zero(tmp_path: Path, monkeypatch) -> None:
-    old_value = os.environ.get("NDSL_DEBUG_CONFIG")
+    old_value = os.environ.get(CONFIG_ENV_VAR)
     config_path = tmp_path / "ndsl_debug_config.yaml"
-    config_path.write_text(
-        yaml.dump(
-            {
-                "catch": {"nan": True, "inf": True},
-                "save": {"dir_name": str(tmp_path), "save_all": True},
-            }
-        )
+    write_debug_config(
+        config_path,
+        {
+            "catch": {"nan": True, "inf": True},
+            "save": {"dir_name": str(tmp_path), "save_all": True},
+        },
     )
 
     with monkeypatch.context() as context:
-        context.setenv("NDSL_DEBUG_CONFIG", str(config_path))
+        context.setenv(CONFIG_ENV_VAR, str(config_path))
         debugger = get_debugger(force_reload=True)
         assert debugger is not None
         assert debugger.catch.nan is True

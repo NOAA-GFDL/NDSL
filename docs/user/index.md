@@ -18,14 +18,31 @@ The yaml file is looked up at the path given by the `NDSL_CONFIG` environment va
 into `ndsl.config.NDSL_CONFIG`; environment variables take precedence over the yaml file,
 which takes precedence over the built-in defaults. Call `NDSL_CONFIG.reload()` to re-resolve
 after changing the environment at runtime. Options are read as attributes of `NDSL_CONFIG`
-under their internal name, e.g. `NDSL_CONFIG.OPTIMIZATION_CONFIG`, while the environment
-variable and yaml key keep the external name (`NDSL_OPTIMIZATION_CONFIG`).
+under their internal name, e.g. `NDSL_CONFIG.LOGLEVEL`, while the environment variable and
+the yaml key keep the external name (`NDSL_LOGLEVEL`).
 See `ndsl_config.example.yaml` at the repository root for the full list of options.
 
 ```yaml
 # ndsl_config.yaml
-LOGLEVEL: debug
+NDSL_LOGLEVEL: debug
 ORCHESTRATION_BUILD_MODE: BuildAndRun
+```
+
+Two options are *sections*: their yaml key is the internal option name and their value a
+nested mapping (native yaml types, no quotes needed). Sections have no environment
+variable — the yaml file is the single source of truth for them. `OPTIMIZATION` configures
+the full-program optimizer (interpreted by `OptimizationConfig`) and `DEBUG` the debugger —
+the mere presence of a `DEBUG` section enables it:
+
+```yaml
+# ndsl_config.yaml
+OPTIMIZATION:
+  stree:
+    enabled: true
+    kernelize: true
+DEBUG:
+  save: {dir_name: ./debug_out, save_all: true}
+  catch: {nan: true, inf: true}
 ```
 
 ### Literal precision (float/int)
