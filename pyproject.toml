@@ -16,7 +16,7 @@ lint = ["pre-commit"]
 test = [
   "coverage",
   "pytest<9.1.0",  # starting with 9.1.0 we get issues with test detection
-  "jsonschema"  # validates ndsl_config.schema.json in tests/test_config.py
+  "jsonschema"  # validates ndsl_config.schema.json
 ]
 
 [project]
@@ -51,7 +51,7 @@ dependencies = [
   "cartopy",  # for plotting in ndsl.viz
   "pytest-subtests",  # for translate tests
   "dacite",  # for state
-  "pyyaml"  # yaml configuration file loader (ndsl.config)
+  "pyyaml"  # yaml file loader
 ]
 dynamic = ["version"]
 license = "Apache-2.0"

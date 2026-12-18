@@ -48,8 +48,10 @@ nav = [
   { "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><polyline points='16 18 22 12 16 6'/><polyline points='8 6 2 12 8 18'/></svg> API Docs" = [
     "docstrings/index.md",
     { "Top-level" = [
+      { "backend" = "docstrings/top/backend.md" },
       { "boilerplate" = "docstrings/top/boilerplate.md" },
       { "buffer" = "docstrings/top/buffer.md" },
+      { "config" = "docstrings/top/config.md" },
       { "constants" = "docstrings/top/constants.md" },
       { "io" = "docstrings/top/io.md" },
       { "logging" = "docstrings/top/logging.md" },
@@ -64,9 +66,6 @@ nav = [
       { "snapshots" = "docstrings/checkpointer/snapshots.md" },
       { "thresholds" = "docstrings/checkpointer/thresholds.md" },
       { "validation" = "docstrings/checkpointer/validation.md" }
-    ] },
-    { "config" = [
-      { "backend" = "docstrings/config/backend.md" }
     ] },
     { "comm" = [
       { "_boundary_utils" = "docstrings/comm/_boundary_utils.md" },
@@ -161,8 +160,15 @@ nav = [
       { "grid_sizer" = "docstrings/initialization/grid_sizer.md" },
       { "subtile_grid_sizer" = "docstrings/initialization/subtile_grid_sizer.md" }
     ] },
+    { "internal" = [
+      { "config_helpers" = "docstrings/internal/config_helpers.md" },
+      { "deferred_type" = "docstrings/internal/deferred_type.md" },
+      { "hmm" = "docstrings/internal/hmm.md" },
+      { "python_extensions" = "docstrings/internal/python_extensions.md" }
+    ] },
     { "monitor" = [
       { "convert" = "docstrings/monitor/convert.md" },
+      { "diag_manager_monitor" = "docstrings/monitor/diag_manager_monitor.md" },
       { "netcdf_monitor" = "docstrings/monitor/netcdf_monitor.md" },
       { "protocol" = "docstrings/monitor/protocol.md" },
       { "zarr_monitor" = "docstrings/monitor/zarr_monitor.md" }
