@@ -1,6 +1,6 @@
 # Backend
 
-::: config.backend
+::: backend
 
 <style>
 /* re-enable the left side navigation bar for this page */
