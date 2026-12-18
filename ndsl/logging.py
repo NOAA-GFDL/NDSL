@@ -3,7 +3,7 @@ import sys
 from typing import Annotated
 
 from ndsl.comm.mpi import MPI
-from ndsl.config import NDSL_CONFIG, Config
+from ndsl.config import NDSL_CONFIG, LoggingSection
 
 _logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ class LogLowerLevelsOnRankZeroOnly(logging.Filter):
     """
 
     def filter(self, record: logging.LogRecord) -> bool:
-        log_all = NDSL_CONFIG.LOG_ALL
+        log_all = NDSL_CONFIG.logging.all
         if log_all:
             return True
 
@@ -39,15 +39,15 @@ class LogLowerLevelsOnRankZeroOnly(logging.Filter):
 
 
 def _get_log_level() -> str:
-    loglevel = NDSL_CONFIG.LOGLEVEL.lower()
+    loglevel = NDSL_CONFIG.logging.level.lower()
 
     if loglevel in AVAILABLE_LOG_LEVELS:
         return loglevel
 
     _logger.warning(
-        f"Unknown log level '{loglevel}', falling back to '{Config.LOGLEVEL.default}'. Valid values are: {AVAILABLE_LOG_LEVELS.keys()}."
+        f"Unknown log level '{loglevel}', falling back to '{LoggingSection.level.default}'. Valid values are: {AVAILABLE_LOG_LEVELS.keys()}."
     )
-    return Config.LOGLEVEL.default
+    return LoggingSection.level.default
 
 
 def _ndsl_logger() -> logging.Logger:

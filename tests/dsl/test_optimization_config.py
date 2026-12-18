@@ -1,11 +1,12 @@
 import pytest
 
-from ndsl.config import CONFIG_ENV_VAR, NDSL_CONFIG
+from ndsl.config import NDSL_CONFIG
 from ndsl.dsl.optimization_config import (
     OptimizationConfig,
     OptimizationHint,
     OptimizationOption,
 )
+from ndsl.internal.config_helpers import CONFIG_ENV_VAR
 
 
 @pytest.fixture
@@ -21,7 +22,7 @@ def test_get_default_converts_boolean_optimization_options(
 ) -> None:
     config_file = tmp_path / "ndsl_config.yaml"
     config_file.write_text(
-        "OPTIMIZATION:\n"
+        "optimization:\n"
         "  stree:\n"
         "    kernelize: true\n"
         "  serial_cpu_vectorization:\n"
@@ -43,7 +44,7 @@ def test_get_default_from_central_yaml_section(
 ) -> None:
     config_file = tmp_path / "ndsl_config.yaml"
     config_file.write_text(
-        "OPTIMIZATION:\n"
+        "optimization:\n"
         "  hint: SERIAL\n"
         "  stree:\n"
         "    kernelize: true\n"
@@ -80,7 +81,7 @@ def test_invalid_enum_name_raises(
     tmp_path, monkeypatch, reload_config_after_test
 ) -> None:
     config_file = tmp_path / "ndsl_config.yaml"
-    config_file.write_text("OPTIMIZATION:\n  stree:\n    kernelize: MAYBE\n")
+    config_file.write_text("optimization:\n  stree:\n    kernelize: MAYBE\n")
     monkeypatch.setenv(CONFIG_ENV_VAR, str(config_file))
     NDSL_CONFIG.reload()
 

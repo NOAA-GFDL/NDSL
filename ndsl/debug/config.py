@@ -1,12 +1,12 @@
 """
 Configuration for the global debugger, exposed via `get_debugger`.
 
-The debugger is configured through the central `ndsl.config`, as the `DEBUG` section
+The debugger is configured through the central `ndsl.config`, as the `debug` section
 of the main yaml file (the single source of truth; there is no dedicated env var).
 The section is a mapping of the shape
 
 ```yaml
-DEBUG:
+debug:
     control:
         compute_domain_only: False
         execute_only_on_rank: -1
@@ -35,7 +35,7 @@ DEBUG:
               catch: my_module.catch_bad_delp_and_u_combination
 ```
 
-If no `DEBUG` section is configured, the debugger is off (`get_debugger()` returns
+If no `debug` section is configured, the debugger is off (`get_debugger()` returns
 `None`).
 
 This module also defines the dataclasses describing that section (`ControlConfig`,
@@ -233,7 +233,7 @@ def _set_debugger_from_config() -> "Debugger | None":
     # lazy import: ndsl.debug.debugger imports the config dataclasses from this module
     from ndsl.debug.debugger import Debugger
 
-    section = NDSL_CONFIG.DEBUG
+    section = NDSL_CONFIG.debug
     if section is None:
         return None
 
@@ -244,14 +244,14 @@ def _set_debugger_from_config() -> "Debugger | None":
 
 
 _ndsl_debugger = _set_debugger_from_config()
-"""Global NDSL debugger, set to None if no DEBUG section is configured"""
+"""Global NDSL debugger, set to None if no debug section is configured"""
 
 
 def get_debugger(*, force_reload: bool = False) -> "Debugger | None":
     """
     Retrieve the global debugger throughout the middleware.
 
-    Configured via the `DEBUG` section of the central config and defaults to `None`
+    Configured via the `debug` section of the central config and defaults to `None`
     if there is no configuration.
 
     Args:

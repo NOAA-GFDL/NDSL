@@ -36,7 +36,7 @@ def get_dace_executable(
 
     mode = config.get_orchestrate()
     is_compiling = config.is_compiling()
-    unsafe_mode = NDSL_CONFIG.UNSAFE_MODE
+    unsafe_mode = NDSL_CONFIG.runtime.unsafe_mode
 
     if mode == DaCeOrchestration.Run:
         with DaCeProgress(f"Load {dace_program.name} executable..."):

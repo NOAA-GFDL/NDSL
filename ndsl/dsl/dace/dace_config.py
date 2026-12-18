@@ -49,7 +49,7 @@ def _sync_gpu_option() -> bool:
     Debugging Dace orchestration deeper can be done by turning on `syncdebug`.
     We control this Dace configuration below with our own override.
     """
-    return NDSL_CONFIG.DACE_FORCE_SYNC_GPU
+    return NDSL_CONFIG.build.dace_force_sync_gpu
 
 
 def _is_corner(rank: int, partitioner: Partitioner) -> bool:
@@ -204,7 +204,7 @@ class DaceConfig:
         # We should refactor the architecture to allow for a `gtc:orchestrated:dace:X`
         # backend that would signify both the `CPU|GPU` split and the orchestration mode
         if orchestration is None:
-            build_mode = NDSL_CONFIG.ORCHESTRATION_BUILD_MODE
+            build_mode = NDSL_CONFIG.build.orchestration_build_mode
             # The below condition guards against defining an empty
             # ORCHESTRATION_BUILD_MODE
             if build_mode == "":
@@ -214,9 +214,9 @@ class DaceConfig:
             self._orchestrate = orchestration
 
         # Verbose optimizations
-        self.verbose_orchestration = NDSL_CONFIG.VERBOSE_ORCHESTRATION
+        self.verbose_orchestration = NDSL_CONFIG.build.verbose_orchestration
         self.verbose_schedule_tree_optimizations = (
-            NDSL_CONFIG.VERBOSE_SCHEDULE_TREE_OPTIMIZATIONS
+            NDSL_CONFIG.build.verbose_schedule_tree_optimizations
         )
 
         # We hijack the optimization level of GT4Py because we don't

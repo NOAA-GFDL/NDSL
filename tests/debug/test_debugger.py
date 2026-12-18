@@ -7,7 +7,7 @@ import pytest
 from ndsl import NDSLRuntime
 from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import CONFIG_ENV_VAR, NDSL_CONFIG
+from ndsl.config import NDSL_CONFIG
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.debug import config as debug_config
 from ndsl.debug import get_debugger
@@ -15,6 +15,7 @@ from ndsl.debug.config import DebuggerStartFrom, SaveConfig
 from ndsl.debug.debugger import Debugger
 from ndsl.dsl.gt4py import PARALLEL, computation, interval, log
 from ndsl.dsl.typing import FloatField
+from ndsl.internal.config_helpers import CONFIG_ENV_VAR
 from tests.debug import restore_debugger, write_debug_config
 
 

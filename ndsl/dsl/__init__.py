@@ -19,7 +19,7 @@ if gt4py_config_module in sys.modules:
 
 
 def _get_literal_precision(default: Literal["32", "64"] = "64") -> Literal["32", "64"]:
-    precision = NDSL_CONFIG.LITERAL_PRECISION
+    precision = NDSL_CONFIG.build.literal_precision
 
     expected: list[Literal["32", "64"]] = ["32", "64"]
     if precision in expected:
@@ -40,7 +40,7 @@ os.environ["GT4PY_LITERAL_FLOAT_PRECISION"] = str(NDSL_GLOBAL_PRECISION)
 import gt4py.cartesian.config  # noqa: E402
 
 if MPI is not None:
-    cache_dir_name = NDSL_CONFIG.GT_CACHE_DIR_NAME
+    cache_dir_name = NDSL_CONFIG.build.gt_cache_dir_name
     if not cache_dir_name:
         cache_dir_name = f".gt_cache_{MPI.COMM_WORLD.Get_rank():06}"
     gt4py.cartesian.config.cache_settings["dir_name"] = cache_dir_name
@@ -59,7 +59,7 @@ if not sys.argv[0].endswith("ndsl-gencode"):
     ndsl_log.info(f"Literal precision: {NDSL_GLOBAL_PRECISION}")
 
 # We remove warnings from the compiler for higher level of logging
-NDSL_COMPILER_SILENCE = NDSL_CONFIG.COMPILER_SILENCE
+NDSL_COMPILER_SILENCE = NDSL_CONFIG.build.compiler_silence
 if NDSL_COMPILER_SILENCE:
     gt4py.cartesian.config.build_settings["extra_compile_args"]["cxx"].append("-w")
     gt4py.cartesian.config.build_settings["extra_compile_args"]["cuda"].append("-w")

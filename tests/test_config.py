@@ -1,24 +1,32 @@
 import dataclasses
-import re
+import json
 from pathlib import Path
 
+import jsonschema
 import pytest
-import yaml
 
 from ndsl.config import (
-    CONFIG_ENV_VAR,
     NDSL_CONFIG,
+    BuildSection,
     Config,
-    ConfigSection,
-    ReadOnlyOption,
+    LoggingSection,
+    RuntimeSection,
 )
 from ndsl.debug.debugger import Debugger
 from ndsl.dsl.optimization_config import OptimizationConfig
+from ndsl.internal.config_helpers import (
+    CONFIG_ENV_VAR,
+    ConfigSection,
+    ReadOnlyOption,
+    SectionOption,
+)
 
-EXAMPLE_CONFIG_FILE = Path(__file__).parent.parent / "ndsl_config.example.yaml"
+SCHEMA_FILE = Path(__file__).parent.parent / "ndsl_config.schema.json"
 
-SECTION_SCHEMAS = {"OPTIMIZATION": OptimizationConfig, "DEBUG": Debugger}
-"""Dataclass each section option is interpreted as (used to validate the example file)."""
+SECTION_SCHEMAS = {"optimization": OptimizationConfig, "debug": Debugger}
+"""Dataclass each free-form section is interpreted as (used to validate the schema)."""
+
+JSON_TYPE = {str: "string", bool: "boolean", int: "integer"}
 
 
 @pytest.fixture
@@ -34,43 +42,56 @@ def clean_config(monkeypatch, tmp_path):
 
 def test_defaults_without_yaml(clean_config):
     assert NDSL_CONFIG.config_file is None
-    assert NDSL_CONFIG.LOGLEVEL == "info"
-    assert NDSL_CONFIG.ORCHESTRATION_BUILD_MODE == "BuildAndRun"
-    assert NDSL_CONFIG.LITERAL_PRECISION == "64"
-    assert NDSL_CONFIG.UNSAFE_MODE is False
-    assert NDSL_CONFIG.TEST_N_THRESHOLD_SAMPLES == 0
-    assert NDSL_CONFIG.DEBUG is None
-    assert NDSL_CONFIG.OPTIMIZATION == {}
+    assert NDSL_CONFIG.logging.level == "info"
+    assert NDSL_CONFIG.logging.all is False
+    assert NDSL_CONFIG.build.orchestration_build_mode == "BuildAndRun"
+    assert NDSL_CONFIG.build.literal_precision == "64"
+    assert NDSL_CONFIG.runtime.unsafe_mode is False
+    assert NDSL_CONFIG.test_n_threshold_samples == 0
+    assert NDSL_CONFIG.debug is None
+    assert NDSL_CONFIG.optimization == {}
 
 
 def test_options_carry_type_default_and_env_var_on_the_class(clean_config):
     # the class attribute is the Option (type + default + env var), the instance
     # attribute is the resolved runtime value
-    options = Config.options()
-    assert options["COMPILER_SILENCE"].type is bool
-    assert options["COMPILER_SILENCE"].default is False
-    assert options["COMPILER_SILENCE"].env_var == "NDSL_COMPILER_SILENCE"
-    assert options["LOGLEVEL"].type is str
-    assert options["LOGLEVEL"].default == "info"
-    assert options["LOGLEVEL"].env_var == "NDSL_LOGLEVEL"
-    assert options["TEST_N_THRESHOLD_SAMPLES"].type is int
-    assert options["TEST_N_THRESHOLD_SAMPLES"].default == 0
+    build_options = BuildSection.options()
+    assert build_options["compiler_silence"].type is bool
+    assert build_options["compiler_silence"].default is False
+    assert build_options["compiler_silence"].env_var == "NDSL_COMPILER_SILENCE"
+    logging_options = LoggingSection.options()
+    assert logging_options["level"].type is str
+    assert logging_options["level"].default == "info"
+    assert logging_options["level"].env_var == "NDSL_LOGLEVEL"
+    top_options = Config.options()
+    assert top_options["test_n_threshold_samples"].type is int
+    assert top_options["test_n_threshold_samples"].default == 0
     assert (
-        options["TEST_N_THRESHOLD_SAMPLES"].env_var == "NDSL_TEST_N_THRESHOLD_SAMPLES"
+        top_options["test_n_threshold_samples"].env_var
+        == "NDSL_TEST_N_THRESHOLD_SAMPLES"
     )
-    assert Config.LOGLEVEL.default == NDSL_CONFIG.LOGLEVEL
+    assert LoggingSection.level.default == NDSL_CONFIG.logging.level
 
 
-def test_sections_carry_default_on_the_class_but_no_env_var(clean_config):
+def test_sections_and_groups_are_declared_on_the_class(clean_config):
     sections = Config.sections()
-    assert set(sections) == {"DEBUG", "OPTIMIZATION"}
-    assert all(isinstance(opt, ConfigSection) for opt in sections.values())
-    assert sections["DEBUG"].default is None
-    assert sections["OPTIMIZATION"].default == {}
-    # sections have no env var: the yaml file is their single source
-    assert all(opt.env_var == "" for opt in sections.values())
-    assert Config.DEBUG.default is None  # class attribute is the descriptor
-    assert NDSL_CONFIG.DEBUG is None  # instance attribute is the resolved value
+    assert set(sections) == {"debug", "optimization", "logging", "runtime", "build"}
+    raw = {k: v for k, v in sections.items() if isinstance(v, ConfigSection)}
+    groups = {k: v for k, v in sections.items() if isinstance(v, SectionOption)}
+    assert set(raw) == {"debug", "optimization"}
+    assert set(groups) == {"logging", "runtime", "build"}
+    # free-form sections have no env var: the yaml file is their single source
+    assert all(opt.env_var == "" for opt in raw.values())
+    assert raw["debug"].default is None
+    assert raw["optimization"].default == {}
+    assert groups["logging"].section_cls is LoggingSection
+    assert groups["build"].section_cls is BuildSection
+    assert groups["runtime"].section_cls is RuntimeSection
+    # class attribute is the descriptor, instance attribute is the resolved value
+    assert Config.debug.default is None
+    assert NDSL_CONFIG.debug is None
+    assert isinstance(NDSL_CONFIG.logging, LoggingSection)
+    assert NDSL_CONFIG.logging.level == "info"
 
 
 def test_option_rejects_default_of_wrong_type():
@@ -80,71 +101,84 @@ def test_option_rejects_default_of_wrong_type():
 
 def test_class_default_is_untouched_by_yaml_or_env(clean_config, monkeypatch):
     config_file = clean_config / "ndsl_config.yaml"
-    config_file.write_text("NDSL_LOGLEVEL: warning\n")
+    config_file.write_text("logging:\n  level: warning\n")
     monkeypatch.setenv("NDSL_UNSAFE_MODE", "true")
     NDSL_CONFIG.reload()
 
-    assert NDSL_CONFIG.LOGLEVEL == "warning"
-    assert NDSL_CONFIG.UNSAFE_MODE is True
-    assert Config.LOGLEVEL.default == "info"
-    assert Config.UNSAFE_MODE.default is False
+    assert NDSL_CONFIG.logging.level == "warning"
+    assert NDSL_CONFIG.runtime.unsafe_mode is True
+    assert LoggingSection.level.default == "info"
+    assert RuntimeSection.unsafe_mode.default is False
 
 
 def test_yaml_in_cwd_is_loaded(clean_config):
     config_file = clean_config / "ndsl_config.yaml"
-    config_file.write_text("NDSL_LOGLEVEL: warning\nNDSL_LOG_ALL: true\n")
+    config_file.write_text("logging:\n  level: warning\n  all: true\n")
     NDSL_CONFIG.reload()
 
     assert NDSL_CONFIG.config_file == config_file
-    assert NDSL_CONFIG.LOGLEVEL == "warning"
-    assert NDSL_CONFIG.LOG_ALL is True
+    assert NDSL_CONFIG.logging.level == "warning"
+    assert NDSL_CONFIG.logging.all is True
     # options absent from the yaml keep their built-in default
-    assert NDSL_CONFIG.CONSTANTS == Config.CONSTANTS.default
+    assert NDSL_CONFIG.build.constants == BuildSection.constants.default
 
 
 def test_yaml_from_NDSL_CONFIG_env_var(clean_config, monkeypatch):
     config_file = clean_config / "custom_name.yaml"
-    config_file.write_text("ORCHESTRATION_BUILD_MODE: Build\n")
+    config_file.write_text("build:\n  orchestration_build_mode: Build\n")
     monkeypatch.setenv(CONFIG_ENV_VAR, str(config_file))
     NDSL_CONFIG.reload()
 
     assert NDSL_CONFIG.config_file == config_file
-    assert NDSL_CONFIG.ORCHESTRATION_BUILD_MODE == "Build"
+    assert NDSL_CONFIG.build.orchestration_build_mode == "Build"
 
 
 def test_NDSL_CONFIG_env_var_takes_precedence_over_cwd_yaml(clean_config, monkeypatch):
     cwd_file = clean_config / "ndsl_config.yaml"
-    cwd_file.write_text("NDSL_LOGLEVEL: error\n")
+    cwd_file.write_text("logging:\n  level: error\n")
     env_file = clean_config / "env.yaml"
-    env_file.write_text("NDSL_LOGLEVEL: debug\n")
+    env_file.write_text("logging:\n  level: debug\n")
     monkeypatch.setenv(CONFIG_ENV_VAR, str(env_file))
     NDSL_CONFIG.reload()
 
     assert NDSL_CONFIG.config_file == env_file
-    assert NDSL_CONFIG.LOGLEVEL == "debug"
+    assert NDSL_CONFIG.logging.level == "debug"
 
 
 def test_env_var_is_resolved_at_load_time_not_at_access(clean_config, monkeypatch):
-    assert NDSL_CONFIG.LOGLEVEL == "info"
+    assert NDSL_CONFIG.logging.level == "info"
     monkeypatch.setenv("NDSL_LOGLEVEL", "debug")
     # not reloaded yet: the attribute still holds the load-time value
-    assert NDSL_CONFIG.LOGLEVEL == "info"
+    assert NDSL_CONFIG.logging.level == "info"
     NDSL_CONFIG.reload()
-    assert NDSL_CONFIG.LOGLEVEL == "debug"
+    assert NDSL_CONFIG.logging.level == "debug"
 
 
 def test_env_var_takes_precedence_over_yaml(clean_config, monkeypatch):
     config_file = clean_config / "ndsl_config.yaml"
-    config_file.write_text("NDSL_LOGLEVEL: error\nNDSL_UNSAFE_MODE: false\n")
+    config_file.write_text("logging:\n  level: error\nruntime:\n  unsafe_mode: false\n")
     monkeypatch.setenv("NDSL_LOGLEVEL", "debug")
     NDSL_CONFIG.reload()
 
-    assert NDSL_CONFIG.LOGLEVEL == "debug"
+    assert NDSL_CONFIG.logging.level == "debug"
     # yaml still applies where the env var is not set
-    assert NDSL_CONFIG.UNSAFE_MODE is False
+    assert NDSL_CONFIG.runtime.unsafe_mode is False
     monkeypatch.setenv("NDSL_UNSAFE_MODE", "True")
     NDSL_CONFIG.reload()
-    assert NDSL_CONFIG.UNSAFE_MODE is True
+    assert NDSL_CONFIG.runtime.unsafe_mode is True
+
+
+def test_group_leaf_env_var_takes_precedence_over_yaml(clean_config, monkeypatch):
+    config_file = clean_config / "ndsl_config.yaml"
+    config_file.write_text(
+        "build:\n  orchestration_build_mode: Run\n  verbose_orchestration: true\n"
+    )
+    monkeypatch.setenv("ORCHESTRATION_BUILD_MODE", "Build")
+    NDSL_CONFIG.reload()
+
+    assert NDSL_CONFIG.build.orchestration_build_mode == "Build"
+    # other leaves of the same section still come from the yaml
+    assert NDSL_CONFIG.build.verbose_orchestration is True
 
 
 def test_missing_NDSL_CONFIG_file_warns_and_uses_defaults(clean_config, monkeypatch):
@@ -153,30 +187,43 @@ def test_missing_NDSL_CONFIG_file_warns_and_uses_defaults(clean_config, monkeypa
         NDSL_CONFIG.reload()
 
     assert NDSL_CONFIG.config_file is None
-    assert NDSL_CONFIG.LOGLEVEL == "info"
+    assert NDSL_CONFIG.logging.level == "info"
 
 
 def test_unknown_yaml_keys_warn_and_are_ignored(clean_config):
     config_file = clean_config / "ndsl_config.yaml"
-    config_file.write_text("NDSL_NOT_A_REAL_OPTION: true\nNDSL_LOGLEVEL: debug\n")
-    with pytest.warns(RuntimeWarning, match="Unknown option.*NDSL_NOT_A_REAL_OPTION"):
+    config_file.write_text("not_a_real_option: true\ntest_n_threshold_samples: 3\n")
+    with pytest.warns(RuntimeWarning, match="Unknown option.*not_a_real_option"):
         NDSL_CONFIG.reload()
 
-    assert NDSL_CONFIG.LOGLEVEL == "debug"
-    assert not hasattr(NDSL_CONFIG, "NDSL_NOT_A_REAL_OPTION")
+    assert NDSL_CONFIG.test_n_threshold_samples == 3
+    assert not hasattr(NDSL_CONFIG, "not_a_real_option")
+
+
+def test_unknown_group_keys_warn_and_are_ignored(clean_config):
+    config_file = clean_config / "ndsl_config.yaml"
+    config_file.write_text("logging:\n  levl: debug\n  level: warning\n")
+    with pytest.warns(
+        RuntimeWarning, match="Unknown option.*'levl'.*section 'logging'"
+    ):
+        NDSL_CONFIG.reload()
+
+    assert NDSL_CONFIG.logging.level == "warning"
 
 
 def test_options_have_typed_attributes(clean_config):
     config_file = clean_config / "ndsl_config.yaml"
     config_file.write_text(
-        "NDSL_LOG_ALL: true\nNDSL_TEST_N_THRESHOLD_SAMPLES: 7\nNDSL_LITERAL_PRECISION: 32\n"
+        "logging:\n  all: true\n"
+        "test_n_threshold_samples: 7\n"
+        "build:\n  literal_precision: 32\n"
     )
     NDSL_CONFIG.reload()
 
-    assert NDSL_CONFIG.LOG_ALL is True
-    assert NDSL_CONFIG.TEST_N_THRESHOLD_SAMPLES == 7
-    assert isinstance(NDSL_CONFIG.TEST_N_THRESHOLD_SAMPLES, int)
-    assert NDSL_CONFIG.LITERAL_PRECISION == "32"
+    assert NDSL_CONFIG.logging.all is True
+    assert NDSL_CONFIG.test_n_threshold_samples == 7
+    assert isinstance(NDSL_CONFIG.test_n_threshold_samples, int)
+    assert NDSL_CONFIG.build.literal_precision == "32"
 
 
 def test_undeclared_env_vars_are_ignored(clean_config, monkeypatch):
@@ -191,61 +238,64 @@ def test_undeclared_env_vars_are_ignored(clean_config, monkeypatch):
 def test_bool_parsing_matches_legacy_semantics(clean_config, monkeypatch):
     monkeypatch.setenv("NDSL_UNSAFE_MODE", "TRUE")
     NDSL_CONFIG.reload()
-    assert NDSL_CONFIG.UNSAFE_MODE is True
+    assert NDSL_CONFIG.runtime.unsafe_mode is True
     monkeypatch.setenv("NDSL_UNSAFE_MODE", "1")
     NDSL_CONFIG.reload()
-    assert NDSL_CONFIG.UNSAFE_MODE is False
+    assert NDSL_CONFIG.runtime.unsafe_mode is False
     monkeypatch.setenv("NDSL_UNSAFE_MODE", "yes")
     NDSL_CONFIG.reload()
-    assert NDSL_CONFIG.UNSAFE_MODE is False
+    assert NDSL_CONFIG.runtime.unsafe_mode is False
 
 
 def test_attribute_access_by_option_name(clean_config):
-    assert NDSL_CONFIG.LOGLEVEL == "info"
-    assert NDSL_CONFIG.ORCHESTRATION_BUILD_MODE == "BuildAndRun"
+    assert NDSL_CONFIG.logging.level == "info"
+    assert NDSL_CONFIG.build.orchestration_build_mode == "BuildAndRun"
     with pytest.raises(AttributeError):
         NDSL_CONFIG.NO_SUCH_OPTION
 
 
 def test_option_write_is_blocked_by_the_descriptor(clean_config, monkeypatch):
     with pytest.raises(AttributeError, match="read-only"):
-        NDSL_CONFIG.LOGLEVEL = "debug"
+        NDSL_CONFIG.logging.level = "debug"
     with pytest.raises(AttributeError, match="read-only"):
-        NDSL_CONFIG.DEBUG = {"catch": {"nan": True}}
-    assert NDSL_CONFIG.LOGLEVEL == "info"
-    assert NDSL_CONFIG.DEBUG is None
+        NDSL_CONFIG.logging = LoggingSection()
+    with pytest.raises(AttributeError, match="read-only"):
+        NDSL_CONFIG.debug = {"catch": {"nan": True}}
+    assert NDSL_CONFIG.logging.level == "info"
+    assert NDSL_CONFIG.debug is None
 
     # the supported path still works: env var + reload
     monkeypatch.setenv("NDSL_LOGLEVEL", "debug")
     NDSL_CONFIG.reload()
-    assert NDSL_CONFIG.LOGLEVEL == "debug"
+    assert NDSL_CONFIG.logging.level == "debug"
 
 
 def test_section_from_yaml(clean_config):
     config_file = clean_config / "ndsl_config.yaml"
     config_file.write_text(
-        "NDSL_LOGLEVEL: debug\n"
-        "OPTIMIZATION:\n"
+        "logging:\n"
+        "  level: debug\n"
+        "optimization:\n"
         "  stree:\n"
         "    enabled: true\n"
         "    merger: {overcompute_horizontal: true}\n"
-        "DEBUG:\n"
+        "debug:\n"
         "  catch: {nan: true}\n"
     )
     NDSL_CONFIG.reload()
 
     # sections keep native yaml types, scalars are stringified then converted
-    assert NDSL_CONFIG.LOGLEVEL == "debug"
-    assert NDSL_CONFIG.OPTIMIZATION == {
+    assert NDSL_CONFIG.logging.level == "debug"
+    assert NDSL_CONFIG.optimization == {
         "stree": {"enabled": True, "merger": {"overcompute_horizontal": True}}
     }
-    assert NDSL_CONFIG.DEBUG == {"catch": {"nan": True}}
+    assert NDSL_CONFIG.debug == {"catch": {"nan": True}}
 
 
 def test_section_yaml_value_must_be_a_mapping(clean_config):
     config_file = clean_config / "ndsl_config.yaml"
-    config_file.write_text("OPTIMIZATION: true\n")
-    with pytest.raises(TypeError, match="section 'OPTIMIZATION' must be a mapping"):
+    config_file.write_text("optimization: true\nlogging: true\n")
+    with pytest.raises(TypeError, match="must be a mapping"):
         NDSL_CONFIG.reload()
 
 
@@ -256,48 +306,72 @@ def test_section_env_vars_are_not_read(clean_config, monkeypatch):
     monkeypatch.setenv("NDSL_OPTIMIZATION_CONFIG", "other_file.yaml")
     NDSL_CONFIG.reload()
 
-    assert NDSL_CONFIG.DEBUG is None
-    assert NDSL_CONFIG.OPTIMIZATION == {}
+    assert NDSL_CONFIG.debug is None
+    assert NDSL_CONFIG.optimization == {}
 
 
-def _assert_section_keys_valid(section_name: str, value: dict, cls: type) -> None:
-    """Every documented key of a section must be a field of the dataclass it maps to."""
-    assert isinstance(value, dict), section_name
+def _assert_schema_keys_valid(section_name: str, subschema: dict, cls: type) -> None:
+    """Every documented key of a free-form section schema must be a field of the dataclass it maps to."""
     fields = {f.name: f for f in dataclasses.fields(cls)}
-    for key, sub in value.items():
+    for key, sub in subschema.get("properties", {}).items():
         assert key in fields, f"{section_name}.{key} is not a field of {cls.__name__}"
-        if dataclasses.is_dataclass(fields[key].type) and isinstance(sub, dict):
-            _assert_section_keys_valid(f"{section_name}.{key}", sub, fields[key].type)
+        if dataclasses.is_dataclass(fields[key].type) and "properties" in sub:
+            _assert_schema_keys_valid(f"{section_name}.{key}", sub, fields[key].type)
 
 
-def test_example_config_file_is_in_sync_with_declared_options():
-    text = EXAMPLE_CONFIG_FILE.read_text()
-    yaml.safe_load(text)  # the example file itself must be valid yaml
+def test_config_schema_is_valid_and_in_sync_with_declared_options():
+    schema = json.loads(SCHEMA_FILE.read_text())
+    jsonschema.Draft202012Validator.check_schema(schema)
+    validator = jsonschema.Draft202012Validator(schema)
 
     scalar_options = {
-        opt.env_var: opt
-        for opt in Config.options().values()
+        name: opt
+        for name, opt in Config.options().items()
         if not isinstance(opt, ConfigSection)
     }
     sections = Config.sections()
+    raw_sections = {k: v for k, v in sections.items() if isinstance(v, ConfigSection)}
+    groups = {k: v for k, v in sections.items() if isinstance(v, SectionOption)}
 
-    # the commented-out option lines (above the "Example overrides" section) form
-    # a valid yaml config: top-level option lines plus their indented continuations
-    options_section = text.split("# Example overrides:")[0]
-    option_lines = []
-    for line in options_section.splitlines():
-        if re.match(r"^# [A-Z][A-Z0-9_]*:", line) or re.match(r"^#  +\S", line):
-            option_lines.append(line[2:])
-    data = yaml.safe_load("\n".join(option_lines))
+    props = schema["properties"]
+    assert schema["additionalProperties"] is False
+    # documented top-level keys are exactly the declared scalar names + sections
+    assert set(props) == set(scalar_options) | set(sections)
 
-    # documented top-level keys are exactly the declared scalar env vars + sections
-    assert set(data) == set(scalar_options) | set(sections)
+    # scalar options: json type and default match the declaration
+    for name, opt in scalar_options.items():
+        assert props[name]["type"] == JSON_TYPE[opt.type], name
+        assert props[name]["default"] == opt.default, name
 
-    # documented scalar values are exactly the declared defaults
-    for env_var, raw in data.items():
-        if env_var in scalar_options:
-            assert str(raw) == str(scalar_options[env_var].default), env_var
+    # structured sections: leaves, defaults and json types match the declarations
+    for name, sec_opt in groups.items():
+        leaves = sec_opt.section_cls.options()
+        sub = props[name]
+        assert sub["additionalProperties"] is False, name
+        assert set(sub["properties"]) == set(leaves), name
+        for leaf, opt in leaves.items():
+            leaf_schema = sub["properties"][leaf]
+            assert leaf_schema["default"] == opt.default, f"{name}.{leaf}"
+            if "type" in leaf_schema:
+                assert leaf_schema["type"] == JSON_TYPE[opt.type], f"{name}.{leaf}"
 
-    # documented section keys are valid fields of the dataclass they map to
-    for name in sections:
-        _assert_section_keys_valid(name, data[name], SECTION_SCHEMAS[name])
+    # free-form sections: documented keys are fields of the dataclass they map to
+    for name in raw_sections:
+        _assert_schema_keys_valid(name, props[name], SECTION_SCHEMAS[name])
+
+    # the schema accepts a realistic configuration...
+    validator.validate(
+        {
+            "test_n_threshold_samples": 2,
+            "logging": {"level": "debug", "all": True},
+            "runtime": {"unsafe_mode": True},
+            "build": {"literal_precision": "32", "orchestration_build_mode": "Build"},
+            "optimization": {"stree": {"kernelize": True, "merger": {"order": "KJI"}}},
+            "debug": {"catch": {"nan": True}, "save": {"save_all": True}},
+        }
+    )
+    # ...and rejects unknown keys and invalid values
+    with pytest.raises(jsonschema.ValidationError):
+        validator.validate({"not_an_option": 1})
+    with pytest.raises(jsonschema.ValidationError):
+        validator.validate({"logging": {"level": "chatty"}})

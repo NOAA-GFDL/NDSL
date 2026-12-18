@@ -1,6 +1,7 @@
-from ndsl.config import CONFIG_ENV_VAR, NDSL_CONFIG
+from ndsl.config import NDSL_CONFIG
 from ndsl.debug.config import get_debugger
 from ndsl.debug.debugger import Debugger
+from ndsl.internal.config_helpers import CONFIG_ENV_VAR
 
 
 def test_no_debugger_if_no_debug_section(monkeypatch, tmp_path) -> None:
@@ -18,7 +19,7 @@ def test_no_debugger_if_no_debug_section(monkeypatch, tmp_path) -> None:
 def test_debugger_from_central_yaml_debug_section(monkeypatch, tmp_path) -> None:
     config_file = tmp_path / "ndsl_config.yaml"
     config_file.write_text(
-        "DEBUG:\n"
+        "debug:\n"
         "  control: {execute_only_on_rank: 0}\n"
         "  save: {dir_name: ./debug_out, save_all: true}\n"
         "  catch: {nan: true, inf: false}\n"

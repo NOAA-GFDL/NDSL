@@ -149,7 +149,7 @@ class DaceExecutable:
             backend=config.get_backend(),
             arguments=None,
             original_unoptimized_sdfg=original_unoptimized_sdfg,
-            _record=NDSL_CONFIG.RECORD_ORCHESTRATION,
+            _record=NDSL_CONFIG.runtime.record_orchestration,
             check_arguments_hash=check_arguments_hash,
         )
 

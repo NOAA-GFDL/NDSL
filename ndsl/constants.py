@@ -19,7 +19,7 @@ class ConstantVersions(Enum):
 
 
 def _get_constant_version() -> Literal["GFDL", "UFS", "GEOS"]:
-    constants_as_str = NDSL_CONFIG.CONSTANTS
+    constants_as_str = NDSL_CONFIG.build.constants
     expected: list[Literal["GFDL", "UFS", "GEOS"]] = ["GFDL", "UFS", "GEOS"]
 
     if constants_as_str not in expected:

@@ -4,13 +4,14 @@ from typing import Any
 
 import yaml
 
-from ndsl.config import CONFIG_ENV_VAR, NDSL_CONFIG
+from ndsl.config import NDSL_CONFIG
 from ndsl.debug.config import get_debugger
+from ndsl.internal.config_helpers import CONFIG_ENV_VAR
 
 
 def write_debug_config(config_path: Path, section: dict[str, Any]) -> None:
-    """Write `section` as the `DEBUG` section of a central yaml file at `config_path`."""
-    config_path.write_text(yaml.dump({"DEBUG": section}))
+    """Write `section` as the `debug` section of a central yaml file at `config_path`."""
+    config_path.write_text(yaml.dump({"debug": section}))
 
 
 def restore_debugger(old_value: str | None) -> None:

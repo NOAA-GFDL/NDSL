@@ -35,7 +35,7 @@ np.set_printoptions(threshold=4096)
 OUTDIR = "./.translate-outputs"
 GPU_MAX_ERR = 1e-10
 GPU_NEAR_ZERO = 1e-15
-N_THRESHOLD_SAMPLES = NDSL_CONFIG.TEST_N_THRESHOLD_SAMPLES
+N_THRESHOLD_SAMPLES = NDSL_CONFIG.test_n_threshold_samples
 
 
 def platform() -> Literal["docker", "metal"]:

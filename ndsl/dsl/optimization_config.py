@@ -80,7 +80,7 @@ class OptimizationConfig:
             The default follows loop order of the backend given to `CartesianMerge`.
             """
 
-        enabled: bool = NDSL_CONFIG.STREE_OPT
+        enabled: bool = NDSL_CONFIG.build.stree_opt
         """Enable Schedule Tree transformations."""
 
         # TODO: Is it safe? Deactivate by default for now
@@ -130,10 +130,10 @@ class OptimizationConfig:
 
     @classmethod
     def get_default(cls) -> "OptimizationConfig":
-        """Build the configuration from the `OPTIMIZATION` section of the central
-        config (`NDSL_CONFIG.OPTIMIZATION`), resolved at load time from the yaml file.
+        """Build the configuration from the `optimization` section of the central
+        config (`NDSL_CONFIG.optimization`), resolved at load time from the yaml file.
         """
-        return cls._from_dict(cls, NDSL_CONFIG.OPTIMIZATION or {})
+        return cls._from_dict(cls, NDSL_CONFIG.optimization or {})
 
     @classmethod
     def _from_dict(cls, target_cls: Any, data: dict[str, Any]) -> "OptimizationConfig":

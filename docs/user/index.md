@@ -17,30 +17,48 @@ The yaml file is looked up at the path given by the `NDSL_CONFIG` environment va
 `ndsl_config.yaml` in the current working directory. Everything is resolved once at load time
 into `ndsl.config.NDSL_CONFIG`; environment variables take precedence over the yaml file,
 which takes precedence over the built-in defaults. Call `NDSL_CONFIG.reload()` to re-resolve
-after changing the environment at runtime. Options are read as attributes of `NDSL_CONFIG`
-under their internal name, e.g. `NDSL_CONFIG.LOGLEVEL`, while the environment variable and
-the yaml key keep the external name (`NDSL_LOGLEVEL`).
-See `ndsl_config.example.yaml` at the repository root for the full list of options.
+after changing the environment at runtime. Every yaml key is the lowercase internal name of
+the option, e.g. `test_n_threshold_samples`, read as `NDSL_CONFIG.test_n_threshold_samples`;
+the environment variable keeps its external name (`NDSL_TEST_N_THRESHOLD_SAMPLES`).
+See `ndsl_config.schema.json` at the repository root for the full list of options: it is a
+JSON schema describing every key, type and default, usable for editor and CI validation of
+your `ndsl_config.yaml` (e.g. via the `yaml-language-server` schema association).
 
 ```yaml
 # ndsl_config.yaml
-NDSL_LOGLEVEL: debug
-ORCHESTRATION_BUILD_MODE: BuildAndRun
+test_n_threshold_samples: 0
 ```
 
-Two options are *sections*: their yaml key is the internal option name and their value a
-nested mapping (native yaml types, no quotes needed). Sections have no environment
-variable — the yaml file is the single source of truth for them. `OPTIMIZATION` configures
-the full-program optimizer (interpreted by `OptimizationConfig`) and `DEBUG` the debugger —
-the mere presence of a `DEBUG` section enables it:
+Related options are grouped into *sections*, keyed by the internal section name. Structured
+sections (`logging`, `runtime`, `build`) hold a mapping of leaf names; each leaf keeps its own
+environment variable, which overrides the yaml value. They are read as attributes of the
+section, e.g. `NDSL_CONFIG.logging.level`:
 
 ```yaml
 # ndsl_config.yaml
-OPTIMIZATION:
+logging:
+  level: debug
+  all: true
+runtime:
+  unsafe_mode: false
+build:
+  orchestration_build_mode: BuildAndRun
+  literal_precision: "64"
+```
+
+Two sections are *free-form*: their value is a nested mapping (native yaml types, no quotes
+needed) interpreted by the consumer, and they have no environment variable — the yaml file
+is the single source of truth for them. `optimization` configures the full-program optimizer
+(interpreted by `OptimizationConfig`) and `debug` the debugger — the mere presence of a
+`debug` section enables it:
+
+```yaml
+# ndsl_config.yaml
+optimization:
   stree:
     enabled: true
     kernelize: true
-DEBUG:
+debug:
   save: {dir_name: ./debug_out, save_all: true}
   catch: {nan: true, inf: true}
 ```
