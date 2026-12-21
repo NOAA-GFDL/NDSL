@@ -4,7 +4,7 @@ import dataclasses
 import numpy as np
 
 from ndsl import Quantity
-from ndsl.config import Backend
+from ndsl.backend import Backend
 
 
 def test_deepcopy_copy_is_editable_by_view():

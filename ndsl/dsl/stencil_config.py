@@ -6,10 +6,10 @@ import hashlib
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from typing import Any, Self
 
+from ndsl.backend import Backend, BackendTargetDevice, backend_python
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.decomposition import determine_rank_is_compiling, set_distributed_caches
 from ndsl.comm.partitioner import Partitioner
-from ndsl.config import Backend, BackendTargetDevice, backend_python
 from ndsl.dsl.dace.dace_config import DaceConfig, DaCeOrchestration
 
 from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline, OirPipeline

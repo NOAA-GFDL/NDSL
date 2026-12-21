@@ -3,7 +3,7 @@ from typing import Sequence, SupportsIndex
 import numpy as np
 import numpy.typing as npt
 
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.typing import Float
 from ndsl.optional_imports import cupy as cp
 

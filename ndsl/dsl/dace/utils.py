@@ -9,7 +9,7 @@ from dace.transformation.helpers import get_parent_map
 
 import ndsl.xumpy as xp
 from ndsl import ndsl_log
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.stencil import CompilationConfig, FrozenStencil, StencilConfig

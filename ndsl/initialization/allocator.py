@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.typing import Float
 from ndsl.initialization import DataDimensions, GridSizer
 from ndsl.quantity import Quantity, QuantityHaloSpec

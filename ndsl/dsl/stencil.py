@@ -12,11 +12,11 @@ import numpy as np
 from dace.config import Config as DaceConfig
 
 from ndsl import ndsl_log
+from ndsl.backend import Backend, BackendFramework
 from ndsl.comm.comm_abc import Comm
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.decomposition import block_waiting_for_compilation, unblock_waiting_tiles
 from ndsl.comm.mpi import MPI
-from ndsl.config.backend import Backend, BackendFramework
 from ndsl.constants import (
     I_DIM,
     I_DIMS,

@@ -6,7 +6,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ndsl import ndsl_log, xumpy
-from ndsl.config.backend import Backend
+from ndsl.backend import Backend
 from ndsl.constants import N_HALO_DEFAULT
 from ndsl.dsl.typing import Float
 from ndsl.optional_imports import cupy as cp

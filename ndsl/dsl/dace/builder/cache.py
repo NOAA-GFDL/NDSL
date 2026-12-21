@@ -4,7 +4,7 @@ from pathlib import Path
 from dace.sdfg.sdfg import SDFG
 
 from ndsl import ndsl_log
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.caches.cache_location import get_cache_fullpath
 from ndsl.dsl.dace.dace_config import DaceConfig
 

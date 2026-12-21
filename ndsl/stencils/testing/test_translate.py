@@ -7,6 +7,7 @@ import pytest
 import xarray as xr
 
 from ndsl import ndsl_log
+from ndsl.backend import Backend
 from ndsl.comm.comm_abc import Comm
 from ndsl.comm.communicator import (
     Communicator,
@@ -15,7 +16,6 @@ from ndsl.comm.communicator import (
 )
 from ndsl.comm.mpi import MPI, MPIComm
 from ndsl.comm.partitioner import CubedSpherePartitioner, TilePartitioner
-from ndsl.config import Backend
 from ndsl.dsl import gt4py_utils as gt_utils
 from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.dsl.stencil import CompilationConfig, StencilConfig

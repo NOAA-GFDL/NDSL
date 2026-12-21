@@ -20,7 +20,7 @@ from ndsl import (
     TileCommunicator,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.initialization import SubtileGridSizer
 from ndsl.optional_imports import pyfms
 

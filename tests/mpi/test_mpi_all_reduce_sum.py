@@ -7,9 +7,9 @@ from ndsl import (
     Quantity,
     TilePartitioner,
 )
+from ndsl.backend import Backend
 from ndsl.comm.comm_abc import ReductionOperator
 from ndsl.comm.mpi import MPI, MPIComm
-from ndsl.config import Backend
 from ndsl.dsl.typing import Float
 
 

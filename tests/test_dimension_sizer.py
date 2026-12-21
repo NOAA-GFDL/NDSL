@@ -3,7 +3,7 @@ from collections import namedtuple
 import pytest
 
 from ndsl import GridSizer, QuantityFactory, SubtileGridSizer
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import (
     I_DIM,
     I_INTERFACE_DIM,

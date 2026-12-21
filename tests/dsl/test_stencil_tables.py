@@ -10,7 +10,7 @@ from ndsl import (
     StencilFactory,
     orchestrate,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.gt4py import FORWARD, PARALLEL, Field, GlobalTable, computation, interval
 from ndsl.dsl.stencil import CompareToNumpyStencil
 from tests.dsl import utils
