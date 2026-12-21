@@ -317,3 +317,30 @@ class BaseConfig(OptionGroup):
             name: (convert_value(scalars[name].type, raw) if name in scalars else raw)
             for name, raw in resolved.items()
         }
+
+    def save(self, path: str | Path | None = None) -> Path:
+        """Write the in-memory (resolved) configuration to a yaml file.
+
+        Args:
+            path: destination file. Defaults to the loaded configuration file,
+                or `ndsl_config.yaml` in the current working directory if none
+                was loaded.
+
+        Returns:
+            The path the configuration was written to.
+        """
+        if path is None:
+            path = self.config_file or (Path.cwd() / DEFAULT_CONFIG_FILENAME)
+        path = Path(path)
+        data: dict[str, Any] = {}
+        for name, attr in vars(type(self)).items():
+            if isinstance(attr, SectionOption):
+                section = getattr(self, name)
+                data[name] = {
+                    leaf: getattr(section, leaf) for leaf in attr.section_cls.options()
+                }
+            elif isinstance(attr, ReadOnlyOption):
+                data[name] = getattr(self, name)
+        with path.open("w") as f:
+            yaml.safe_dump(data, f, sort_keys=False)
+        return path

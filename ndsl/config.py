@@ -21,6 +21,7 @@ holds:
         source of truth).
 
 ```yaml
+version: 2027.01.00
 test_n_threshold_samples: 0
 logging:
     level: debug
@@ -39,6 +40,11 @@ debug:
 A JSON schema for this file is available at `ndsl_config.schema.json` (repository
 root) for editor/CI validation.
 
+The top-level `version` key stamps the configuration format: it always exists in
+the resolved configuration (defaulted to `CONFIG_VERSION` when absent from the
+yaml file) and is checked against `CONFIG_VERSION` at load/reload time — a
+mismatch raises a `ValueError`.
+
 Resolution order for each scalar option / section leaf, highest precedence first:
 1. The environment variable itself.
 2. The YAML configuration file.
@@ -46,6 +52,10 @@ Resolution order for each scalar option / section leaf, highest precedence first
 
 Call `NDSL_CONFIG.reload()` to re-resolve everything, e.g. after changing
 `NDSL_CONFIG` or an option environment variable at runtime.
+
+Call `NDSL_CONFIG.save()` to write the in-memory (resolved) configuration back to a
+yaml file (the loaded file, or `ndsl_config.yaml` in the current working
+directory).
 """
 
 from ndsl.internal.config_helpers import (
@@ -55,6 +65,9 @@ from ndsl.internal.config_helpers import (
     Section,
     SectionOption,
 )
+
+CONFIG_VERSION = "2027.01.00"
+"""Current version of the NDSL configuration format."""
 
 
 class LoggingSection(Section):
@@ -130,6 +143,11 @@ class Config(BaseConfig):
     attributes return the resolved runtime values.
     """
 
+    version = ReadOnlyOption(str, default=CONFIG_VERSION, env_var="")
+    """Version of the configuration format, checked against `CONFIG_VERSION` at
+    load/reload time (mismatch raises `ValueError`). Always resolved (defaults to
+    `CONFIG_VERSION`); yaml file only, no environment variable."""
+
     logging: SectionOption[LoggingSection] = SectionOption(LoggingSection)
     """Logging options, e.g. `NDSL_CONFIG.logging.level`"""
 
@@ -151,6 +169,21 @@ class Config(BaseConfig):
         int, default=0, env_var="NDSL_TEST_N_THRESHOLD_SAMPLES"
     )
     """When a translate test fails, re-run the test with N noise-variation inputs for further debugging"""
+
+    def reload(self) -> None:
+        """Re-resolve all options, then check the version stamp.
+
+        Raises:
+            ValueError: if the resolved `version` does not match `CONFIG_VERSION`.
+        """
+        super().reload()
+        if self.version != CONFIG_VERSION:
+            raise ValueError(
+                f"NDSL configuration version mismatch: '{self.config_file}' "
+                f"declares version '{self.version}' but this NDSL version expects "
+                f"'{CONFIG_VERSION}'. Update the 'version' key of the "
+                f"configuration file."
+            )
 
 
 NDSL_CONFIG = Config()

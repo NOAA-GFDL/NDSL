@@ -71,6 +71,7 @@ summary. Leaf keys are nested under their section, e.g. `logging.level`.
 
 | yaml key | environment variable | default | meaning |
 |---|---|---|---|
+| `version` | — (yaml only) | `2027.01.00` | configuration format version, checked at load/reload time (mismatch raises `ValueError`) |
 | `test_n_threshold_samples` | `NDSL_TEST_N_THRESHOLD_SAMPLES` | `0` | re-run a failing translate test with N noise-variation inputs |
 | `logging.level` | `NDSL_LOGLEVEL` | `info` | log level: debug, info, warning, error, critical |
 | `logging.all` | `NDSL_LOG_ALL` | `false` | log on all MPI ranks instead of rank 0 only |
@@ -87,6 +88,26 @@ summary. Leaf keys are nested under their section, e.g. `logging.level`.
 | `build.gt_cache_dir_name` | `GT_CACHE_DIR_NAME` | `""` | GT4Py cache directory (empty means `.gt_cache_{rank:06d}`) |
 | `optimization` | — (yaml only) | `{}` | free-form full-program optimization settings, see `OptimizationConfig` |
 | `debug` | — (yaml only) | `unset` | free-form debugger settings; presence enables the debugger, see `ndsl.debug` |
+
+### Configuration version and saving
+
+The top-level `version` key stamps the configuration format. It always exists in the
+resolved configuration — when absent from the yaml file it defaults to the current version
+(`ndsl.config.CONFIG_VERSION`, currently `2027.01.00`) — and is checked against it at load
+and reload time: a file declaring a different version raises a `ValueError`, as it may have
+been written for another NDSL release.
+
+`NDSL_CONFIG.save()` writes the in-memory (resolved) configuration back to a yaml file,
+including the version stamp. Without arguments it overwrites the loaded configuration file,
+or creates `ndsl_config.yaml` in the current working directory if none was loaded; pass a path
+to write elsewhere. This is useful to materialize the effective configuration (defaults plus
+environment overrides) for inspection or reproduction:
+
+```python
+from ndsl.config import NDSL_CONFIG
+
+NDSL_CONFIG.save("effective_config.yaml")
+```
 
 ### Validating your configuration file
 

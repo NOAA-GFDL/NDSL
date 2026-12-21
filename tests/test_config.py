@@ -4,8 +4,10 @@ from pathlib import Path
 
 import jsonschema
 import pytest
+import yaml
 
 from ndsl.config import (
+    CONFIG_VERSION,
     NDSL_CONFIG,
     BuildSection,
     Config,
@@ -42,6 +44,7 @@ def clean_config(monkeypatch, tmp_path):
 
 def test_defaults_without_yaml(clean_config):
     assert NDSL_CONFIG.config_file is None
+    assert NDSL_CONFIG.version == CONFIG_VERSION
     assert NDSL_CONFIG.logging.level == "info"
     assert NDSL_CONFIG.logging.all is False
     assert NDSL_CONFIG.build.orchestration_build_mode == "BuildAndRun"
@@ -70,6 +73,9 @@ def test_options_carry_type_default_and_env_var_on_the_class(clean_config):
         top_options["test_n_threshold_samples"].env_var
         == "NDSL_TEST_N_THRESHOLD_SAMPLES"
     )
+    assert top_options["version"].type is str
+    assert top_options["version"].default == CONFIG_VERSION
+    assert top_options["version"].env_var == ""
     assert LoggingSection.level.default == NDSL_CONFIG.logging.level
 
 
@@ -310,6 +316,56 @@ def test_section_env_vars_are_not_read(clean_config, monkeypatch):
     assert NDSL_CONFIG.optimization == {}
 
 
+def test_version_mismatch_raises(clean_config):
+    config_file = clean_config / "ndsl_config.yaml"
+    config_file.write_text("version: 2026.12.00\n")
+    with pytest.raises(ValueError, match="version mismatch.*2026.12.00"):
+        NDSL_CONFIG.reload()
+
+
+def test_save_writes_the_resolved_config(clean_config, monkeypatch):
+    config_file = clean_config / "ndsl_config.yaml"
+    config_file.write_text(
+        "logging:\n  level: debug\n"
+        "optimization:\n  stree: {enabled: true}\n"
+        "debug:\n  catch: {nan: true}\n"
+    )
+    NDSL_CONFIG.reload()
+
+    out = clean_config / "saved.yaml"
+    assert NDSL_CONFIG.save(out) == out
+
+    # the saved file validates against the schema...
+    schema = json.loads(SCHEMA_FILE.read_text())
+    jsonschema.validate(yaml.safe_load(out.read_text()), schema)
+
+    # ...and round-trips through reload
+    monkeypatch.setenv(CONFIG_ENV_VAR, str(out))
+    NDSL_CONFIG.reload()
+    assert NDSL_CONFIG.config_file == out
+    assert NDSL_CONFIG.version == CONFIG_VERSION
+    assert NDSL_CONFIG.logging.level == "debug"
+    assert NDSL_CONFIG.optimization == {"stree": {"enabled": True}}
+    assert NDSL_CONFIG.debug == {"catch": {"nan": True}}
+
+
+def test_save_defaults_to_the_loaded_file(clean_config):
+    config_file = clean_config / "ndsl_config.yaml"
+    config_file.write_text("logging:\n  level: debug\n")
+    NDSL_CONFIG.reload()
+    assert NDSL_CONFIG.save() == config_file
+    assert "level: debug" in config_file.read_text()
+
+
+def test_save_without_loaded_file_uses_cwd_default(clean_config):
+    assert NDSL_CONFIG.config_file is None
+    out = NDSL_CONFIG.save()
+    assert out == clean_config / "ndsl_config.yaml"
+    # a defaults-only save still validates against the schema (debug: null)
+    schema = json.loads(SCHEMA_FILE.read_text())
+    jsonschema.validate(yaml.safe_load(out.read_text()), schema)
+
+
 def _assert_schema_keys_valid(section_name: str, subschema: dict, cls: type) -> None:
     """Every documented key of a free-form section schema must be a field of the dataclass it maps to."""
     fields = {f.name: f for f in dataclasses.fields(cls)}
@@ -362,12 +418,18 @@ def test_config_schema_is_valid_and_in_sync_with_declared_options():
     # the schema accepts a realistic configuration...
     validator.validate(
         {
+            "version": CONFIG_VERSION,
             "test_n_threshold_samples": 2,
             "logging": {"level": "debug", "all": True},
             "runtime": {"unsafe_mode": True},
             "build": {"literal_precision": "32", "orchestration_build_mode": "Build"},
-            "optimization": {"stree": {"kernelize": True, "merger": {"order": "KJI"}}},
-            "debug": {"catch": {"nan": True}, "save": {"save_all": True}},
+            "optimization": {
+                "stree": {"kernelize": True, "merger": {"order": "KJI"}},
+            },
+            "debug": {
+                "catch": {"nan": True},
+                "save": {"save_all": True},
+            },
         }
     )
     # ...and rejects unknown keys and invalid values

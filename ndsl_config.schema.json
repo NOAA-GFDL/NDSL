@@ -5,6 +5,11 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "version": {
+      "type": "string",
+      "default": "2027.01.00",
+      "description": "Version of the configuration format. Always resolved (defaults to the current version) and checked against it at load/reload time: a mismatch raises a ValueError. yaml file only, no environment variable."
+    },
     "test_n_threshold_samples": {
       "type": "integer",
       "default": 0,
@@ -101,7 +106,7 @@
       }
     },
     "optimization": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": false,
       "description": "Full-program optimization settings (free-form section, no env var), interpreted by OptimizationConfig (ndsl/dsl/optimization_config.py). Read as NDSL_CONFIG.optimization.",
       "properties": {
@@ -211,7 +216,7 @@
       }
     },
     "debug": {
-      "type": "object",
+      "type": ["object", "null"],
       "additionalProperties": false,
       "description": "Debugger settings (free-form section, no env var), interpreted by ndsl.debug. The mere presence of this section enables the debugger. Read as NDSL_CONFIG.debug.",
       "properties": {
