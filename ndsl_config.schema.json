@@ -86,7 +86,7 @@
           "type": "string",
           "enum": ["BuildAndRun", "Build", "Run"],
           "default": "BuildAndRun",
-          "description": "Build mode for the orch:X backend. Env var: ORCHESTRATION_BUILD_MODE."
+          "description": "Build mode for the orch:X backend. Env var: FV3_DACEMODE."
         },
         "verbose_orchestration": {
           "type": "boolean",

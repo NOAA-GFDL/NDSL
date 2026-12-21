@@ -180,7 +180,7 @@ def test_group_leaf_env_var_takes_precedence_over_yaml(clean_config, monkeypatch
     config_file.write_text(
         "build:\n  orchestration_build_mode: Run\n  verbose_orchestration: true\n"
     )
-    monkeypatch.setenv("ORCHESTRATION_BUILD_MODE", "Build")
+    monkeypatch.setenv("FV3_DACEMODE", "Build")
     NDSL_CONFIG.reload()
 
     assert NDSL_CONFIG.build.orchestration_build_mode == "Build"

@@ -82,7 +82,7 @@ summary. Leaf keys are nested under their section, e.g. `logging.level`.
 | `build.constants` | `NDSL_CONSTANTS` | `UFS` | physical constants version: `GFDL`, `UFS` or `GEOS` |
 | `build.stree_opt` | `NDSL_STREE_OPT` | `false` | enable the experimental schedule tree optimization pipeline |
 | `build.dace_force_sync_gpu` | `NDSL_DACE_FORCE_SYNC_GPU` | `false` | force a GPU-wide sync after each kernel (debugging) |
-| `build.orchestration_build_mode` | `ORCHESTRATION_BUILD_MODE` | `BuildAndRun` | orch:X build mode: `BuildAndRun`, `Build` or `Run` |
+| `build.orchestration_build_mode` | `FV3_DACEMODE` | `BuildAndRun` | orch:X build mode: `BuildAndRun`, `Build` or `Run` |
 | `build.verbose_orchestration` | `NDSL_VERBOSE_ORCHESTRATION` | `false` | verbose the orch:X optimization pipeline |
 | `build.verbose_schedule_tree_optimizations` | `NDSL_VERBOSE_SCHEDULE_TREE_OPTIMIZATIONS` | `false` | verbose the schedule tree optimizations |
 | `build.gt_cache_dir_name` | `GT_CACHE_DIR_NAME` | `""` | GT4Py cache directory (empty means `.gt_cache_{rank:06d}`) |
@@ -178,7 +178,7 @@ with computation(PARALLEL), interval(...):
 ### Full program optimizer
 
 The behavior of the full program optimizer is controlled by the `build.orchestration_build_mode`
-yaml key or the `ORCHESTRATION_BUILD_MODE` environment variable. Valid values are:
+yaml key or the `FV3_DACEMODE` environment variable. Valid values are:
 
 `Python`
 
