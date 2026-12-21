@@ -22,6 +22,7 @@ from ndsl.internal.config_helpers import (
     ReadOnlyOption,
     SectionOption,
 )
+from ndsl.save_config import main as save_config_main
 
 SCHEMA_FILE = Path(__file__).parent.parent / "ndsl_config.schema.json"
 
@@ -364,6 +365,45 @@ def test_save_without_loaded_file_uses_cwd_default(clean_config):
     # a defaults-only save still validates against the schema (debug: null)
     schema = json.loads(SCHEMA_FILE.read_text())
     jsonschema.validate(yaml.safe_load(out.read_text()), schema)
+
+
+def test_save_config_tool_writes_the_cwd_default(clean_config):
+    save_config_main([])
+    out = clean_config / "ndsl_config.yaml"
+    assert out.is_file()
+    data = yaml.safe_load(out.read_text())
+    assert data["version"] == CONFIG_VERSION
+    assert data["logging"] == {"level": "info", "all": False}
+    # the file validates against the schema
+    schema = json.loads(SCHEMA_FILE.read_text())
+    jsonschema.validate(data, schema)
+
+
+def test_save_config_tool_writes_the_resolved_config(clean_config, monkeypatch):
+    # the tool writes the in-memory configuration: environment overrides included
+    monkeypatch.setenv("NDSL_LOGLEVEL", "debug")
+    NDSL_CONFIG.reload()
+    save_config_main([])
+    out = clean_config / "ndsl_config.yaml"
+    assert yaml.safe_load(out.read_text())["logging"]["level"] == "debug"
+
+
+def test_save_config_tool_refuses_to_overwrite(clean_config):
+    out = clean_config / "ndsl_config.yaml"
+    out.write_text("logging:\n  level: debug\n")
+    with pytest.raises(SystemExit):
+        save_config_main([])
+    # the existing file is untouched
+    assert "level: debug" in out.read_text()
+    save_config_main(["--force"])
+    assert yaml.safe_load(out.read_text())["logging"]["level"] == "info"
+
+
+def test_save_config_tool_custom_path(clean_config):
+    out = clean_config / "custom.yaml"
+    save_config_main([str(out)])
+    assert out.is_file()
+    assert yaml.safe_load(out.read_text())["version"] == CONFIG_VERSION
 
 
 def _assert_schema_keys_valid(section_name: str, subschema: dict, cls: type) -> None:

@@ -109,6 +109,16 @@ from ndsl.config import NDSL_CONFIG
 NDSL_CONFIG.save("effective_config.yaml")
 ```
 
+The `ndsl-save-config` tool is a thin wrapper around `NDSL_CONFIG.save()`: it writes the
+current in-memory configuration (defaults plus the ambient yaml file plus environment
+overrides) to a yaml file. Run it from a neutral directory to obtain the pure defaults.
+It writes `./ndsl_config.yaml` by default, accepts a path to write elsewhere, and
+`--force` to overwrite an existing file:
+
+```bash
+ndsl-save-config [path] [--force]
+```
+
 ### Validating your configuration file
 
 `ndsl_config.schema.json` at the repository root is a JSON schema (draft 2020-12) describing

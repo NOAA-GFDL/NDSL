@@ -56,6 +56,8 @@ Call `NDSL_CONFIG.reload()` to re-resolve everything, e.g. after changing
 Call `NDSL_CONFIG.save()` to write the in-memory (resolved) configuration back to a
 yaml file (the loaded file, or `ndsl_config.yaml` in the current working
 directory).
+
+The `ndsl-save-config` tool (`ndsl/save_config.py`) is a thin wrapper around `NDSL_CONFIG.save()`.
 """
 
 from ndsl.internal.config_helpers import (

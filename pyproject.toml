@@ -77,6 +77,7 @@ zarr = [
 [project.scripts]
 best_guess_diff = "ndsl.stencils.testing.best_guess_diff:entry_point"
 ndsl-gencode = "ndsl.boilerplate.generate_code:main"
+ndsl-save-config = "ndsl.save_config:main"
 ndsl-serialbox_to_netcdf = "ndsl.stencils.testing.serialbox_to_netcdf:entry_point"
 
 [project.urls]
