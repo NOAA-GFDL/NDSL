@@ -1,5 +1,5 @@
 # isort:skip_file
-from . import config  # must load first: centralizes env/yaml configuration
+from . import config  # Loads the middleware configuration  # noqa: F401
 from .config import NDSL_CONFIG
 from .logging import ndsl_log, ndsl_log_on_rank_0
 from .internal import hmm
