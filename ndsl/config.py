@@ -120,7 +120,7 @@ class BuildSection(Section):
     """Force a GPU-wide sync after each kernels. Good to debug race conditions and/or GPU failures"""
 
     orchestration_build_mode = ReadOnlyOption(
-        str, default="BuildAndRun", env_var="ORCHESTRATION_BUILD_MODE"
+        str, default="BuildAndRun", env_var="FV3_DACEMODE"
     )
     """Build mode for the orch:X backend. Options are Build, BuildAndRun and Run"""
 

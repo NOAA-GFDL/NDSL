@@ -205,8 +205,7 @@ class DaceConfig:
         # backend that would signify both the `CPU|GPU` split and the orchestration mode
         if orchestration is None:
             build_mode = NDSL_CONFIG.build.orchestration_build_mode
-            # The below condition guards against defining an empty
-            # ORCHESTRATION_BUILD_MODE
+            # The below condition guards against defining an empty FV3_DACEMODE
             if build_mode == "":
                 build_mode = "BuildAndRun"
             self._orchestrate = DaCeOrchestration[build_mode]
