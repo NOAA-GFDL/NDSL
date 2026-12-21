@@ -13,6 +13,7 @@ from mpi4py import MPI
 from ndsl import ndsl_log
 from ndsl.backend import Backend
 from ndsl.comm.local_comm import LocalComm
+from ndsl.config import NDSL_CONFIG
 from ndsl.dsl.dace.dace_config import DaceConfig, DaCeOrchestration
 from ndsl.dsl.dace.utils import DaCeProgress, upload_to_device
 from ndsl.performance.collector import (
@@ -148,7 +149,7 @@ class DaceExecutable:
             backend=config.get_backend(),
             arguments=None,
             original_unoptimized_sdfg=original_unoptimized_sdfg,
-            _record=os.getenv("NDSL_RECORD_ORCHESTRATION", "False").lower() == "true",
+            _record=NDSL_CONFIG.runtime.record_orchestration,
             check_arguments_hash=check_arguments_hash,
         )
 

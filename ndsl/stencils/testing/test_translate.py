@@ -16,6 +16,7 @@ from ndsl.comm.communicator import (
 )
 from ndsl.comm.mpi import MPI, MPIComm
 from ndsl.comm.partitioner import CubedSpherePartitioner, TilePartitioner
+from ndsl.config import NDSL_CONFIG
 from ndsl.dsl import gt4py_utils as gt_utils
 from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.dsl.stencil import CompilationConfig, StencilConfig
@@ -34,7 +35,7 @@ np.set_printoptions(threshold=4096)
 OUTDIR = "./.translate-outputs"
 GPU_MAX_ERR = 1e-10
 GPU_NEAR_ZERO = 1e-15
-N_THRESHOLD_SAMPLES = int(os.getenv("NDSL_TEST_N_THRESHOLD_SAMPLES", 0))
+N_THRESHOLD_SAMPLES = NDSL_CONFIG.test_n_threshold_samples
 
 
 def platform() -> Literal["docker", "metal"]:

@@ -1,4 +1,6 @@
 # isort:skip_file
+from . import config  # Loads the middleware configuration  # noqa: F401
+from .config import NDSL_CONFIG
 from .logging import ndsl_log, ndsl_log_on_rank_0
 from .internal import hmm
 from . import dsl
@@ -47,6 +49,7 @@ from .dsl.dace.dace_config import DaceConfig, DaCeOrchestration
 from .dsl.dace.orchestration import orchestrate, orchestrate_function
 
 __all__ = [
+    "NDSL_CONFIG",
     "Allocator",
     "ArrayReport",
     "Backend",

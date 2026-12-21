@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NDSL configuration",
+  "description": "Schema for the NDSL yaml configuration file (ndsl_config.yaml, or the file pointed to by the NDSL_CONFIG environment variable). Every key is the lowercase internal name of the option or section; environment variables (e.g. NDSL_LOGLEVEL) override the yaml values. See ndsl/config.py for the declarations. Editor integration: add '# yaml-language-server: schema=ndsl_config.schema.json' at the top of your config file, or associate this schema with ndsl_config.yaml in your editor settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "default": "2027.01.00",
+      "description": "Version of the configuration format. Always resolved (defaults to the current version) and checked against it at load/reload time: a mismatch raises a ValueError. yaml file only, no environment variable."
+    },
+    "test_n_threshold_samples": {
+      "type": "integer",
+      "default": 0,
+      "description": "When a translate test fails, re-run the test with N noise-variation inputs for further debugging. Env var: NDSL_TEST_N_THRESHOLD_SAMPLES."
+    },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Logging options, read as NDSL_CONFIG.logging.<leaf>.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["debug", "info", "warning", "error", "critical"],
+          "default": "info",
+          "description": "Log level for the output. Env var: NDSL_LOGLEVEL."
+        },
+        "all": {
+          "type": "boolean",
+          "default": false,
+          "description": "Always log on all ranks in case of a multi-rank execution. Env var: NDSL_LOG_ALL."
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Runtime behavior options, read as NDSL_CONFIG.runtime.<leaf>.",
+      "properties": {
+        "unsafe_mode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Cache buffers incoming to runtime code and never check their validity again. Faster but silently fails if input buffers are swapped between calls. Env var: NDSL_UNSAFE_MODE."
+        },
+        "record_orchestration": {
+          "type": "boolean",
+          "default": false,
+          "description": "Record execution (inputs, outputs) if the backend used is orch:X. Env var: NDSL_RECORD_ORCHESTRATION."
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Build and orchestration options, read as NDSL_CONFIG.build.<leaf>.",
+      "properties": {
+        "literal_precision": {
+          "type": "string",
+          "enum": ["32", "64"],
+          "default": "64",
+          "description": "Default precision for literal and generic Float/Int types, also forwarded to GT4Py. Env var: NDSL_LITERAL_PRECISION."
+        },
+        "compiler_silence": {
+          "type": "boolean",
+          "default": false,
+          "description": "Silence all generic compiler warnings, e.g. -w. Env var: NDSL_COMPILER_SILENCE."
+        },
+        "constants": {
+          "type": "string",
+          "enum": ["GFDL", "UFS", "GEOS"],
+          "default": "UFS",
+          "description": "Common physical constants. Env var: NDSL_CONSTANTS."
+        },
+        "stree_opt": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable experimental schedule tree optimization pipeline. Env var: NDSL_STREE_OPT."
+        },
+        "dace_force_sync_gpu": {
+          "type": "boolean",
+          "default": false,
+          "description": "Force a GPU-wide sync after each kernel. Good to debug race conditions and/or GPU failures. Env var: NDSL_DACE_FORCE_SYNC_GPU."
+        },
+        "orchestration_build_mode": {
+          "type": "string",
+          "enum": ["BuildAndRun", "Build", "Run"],
+          "default": "BuildAndRun",
+          "description": "Build mode for the orch:X backend. Env var: FV3_DACEMODE."
+        },
+        "verbose_orchestration": {
+          "type": "boolean",
+          "default": false,
+          "description": "Verbose the optimization pipeline applied on orch:X backends. Env var: NDSL_VERBOSE_ORCHESTRATION."
+        },
+        "verbose_schedule_tree_optimizations": {
+          "type": "boolean",
+          "default": false,
+          "description": "Verbose the schedule tree optimizations applied on orch:X backends. Env var: NDSL_VERBOSE_SCHEDULE_TREE_OPTIMIZATIONS."
+        },
+        "gt_cache_dir_name": {
+          "type": "string",
+          "default": "",
+          "description": "GT4Py cache directory, empty means .gt_cache_{rank:06d}. Env var: GT_CACHE_DIR_NAME."
+        }
+      }
+    },
+    "optimization": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "Full-program optimization settings (free-form section, no env var), interpreted by OptimizationConfig (ndsl/dsl/optimization_config.py). Read as NDSL_CONFIG.optimization.",
+      "properties": {
+        "hint": {
+          "enum": ["AUTO", "SERIAL", "PARALLEL"],
+          "default": "AUTO",
+          "description": "Hint for all optimization passes."
+        },
+        "stree": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Schedule Tree optimization options.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Enable Schedule Tree transformations (defaults to build.stree_opt)."
+            },
+            "inline_K_loops_size_one": {
+              "type": "boolean",
+              "default": false,
+              "description": "Remove serial for loops of size one in the K-axis."
+            },
+            "kernelize": {
+              "anyOf": [
+                { "enum": ["AUTO", "APPLY", "DO_NOT_APPLY"] },
+                { "type": "boolean" }
+              ],
+              "default": "AUTO",
+              "description": "Enable maximizing 3-axis kernelization by duplicating maps. Booleans map to APPLY/DO_NOT_APPLY."
+            },
+            "refine_transients": {
+              "type": "boolean",
+              "default": true,
+              "description": "Reduce dimensionality of transient arrays based on their usage."
+            },
+            "merger": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Configuration for cartesian axis merging.",
+              "properties": {
+                "enabled": { "type": "boolean", "default": true, "description": "Enable cartesian axis merging." },
+                "overcompute_vertical": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "When merging, allow vertical maps (K) of different sizes to merge by inserting an if guard."
+                },
+                "overcompute_horizontal": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "When merging, allow horizontal maps (I and J) of different sizes to merge by inserting an if guard."
+                },
+                "align_lhs_on_center_vertical": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Attempt aligning the LHS for the K axis on center so we can further merge. EXPERIMENTAL."
+                },
+                "align_lhs_on_center_horizontal": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Attempt aligning the LHS for the I and J axes on center so we can further merge. EXPERIMENTAL."
+                },
+                "order": {
+                  "type": "string",
+                  "default": "default",
+                  "description": "Manually override the merging order (e.g. KJI merges K, then J, then I). The default follows the loop order of the backend."
+                }
+              }
+            }
+          }
+        },
+        "gpu": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "GPU-only optimization options.",
+          "properties": {
+            "common_gpu_xforms": {
+              "type": "boolean",
+              "default": false,
+              "description": "DaCe common xforms bundled in apply_gpu_transformations."
+            }
+          }
+        },
+        "serial_cpu_vectorization": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Transforms aimed at helping the generic compiler auto-vectorize for AVX instructions.",
+          "properties": {
+            "enabled": {
+              "anyOf": [
+                { "enum": ["AUTO", "APPLY", "DO_NOT_APPLY"] },
+                { "type": "boolean" }
+              ],
+              "default": "AUTO",
+              "description": "Enable the auto-vectorizer for the CPU."
+            },
+            "coarsen_guards": {
+              "anyOf": [
+                { "enum": ["AUTO", "APPLY", "DO_NOT_APPLY"] },
+                { "type": "boolean" }
+              ],
+              "default": "DO_NOT_APPLY",
+              "description": "Sink guards, move code into them then attempt to coarsen them back. Expensive with a narrow field of application; deactivated by default (fault found in its generation)."
+            }
+          }
+        }
+      }
+    },
+    "debug": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "Debugger settings (free-form section, no env var), interpreted by ndsl.debug. The mere presence of this section enables the debugger. Read as NDSL_CONFIG.debug.",
+      "properties": {
+        "control": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Control when and where the debugger runs.",
+          "properties": {
+            "execute_only_on_rank": {
+              "type": "integer",
+              "default": -1,
+              "description": "Apply the debugger on only the configured rank (if non-negative). -1 runs on all ranks."
+            },
+            "compute_domain_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Apply to compute domain only."
+            },
+            "save_from": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Delay recording until a NDSLRuntime derived class was called N times.",
+              "properties": {
+                "ndslruntime_name": {
+                  "type": "string",
+                  "default": "",
+                  "description": "Name of the NDSLRuntime derived class that is tracked."
+                },
+                "start_from_call": {
+                  "type": "integer",
+                  "default": -1,
+                  "description": "Number of calls before the debugger starts recording. Negative numbers record always."
+                }
+              }
+            }
+          }
+        },
+        "save": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Data-saving behavior of the debugger.",
+          "properties": {
+            "dir_name": {
+              "type": "string",
+              "default": "./",
+              "description": "Directory in which data is saved."
+            },
+            "stencils_or_class": {
+              "type": "array",
+              "items": { "type": "string" },
+              "default": [],
+              "description": "Save inputs and outputs of these stencils or NDSLRuntime derived classes."
+            },
+            "track_parameter_by_name": {
+              "type": "array",
+              "items": { "type": "string" },
+              "default": [],
+              "description": "Save stencils/classes that have a parameter matching one of these names."
+            },
+            "save_all": {
+              "type": "boolean",
+              "default": false,
+              "description": "Save all stencils/classes inputs and outputs."
+            }
+          }
+        },
+        "catch": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Catch NaNs, Infs or custom conditions after each write.",
+          "properties": {
+            "nan": {
+              "type": "boolean",
+              "default": false,
+              "description": "Catch NaN values in any field."
+            },
+            "inf": {
+              "type": "boolean",
+              "default": true,
+              "description": "Catch Inf values in any field."
+            },
+            "custom": {
+              "type": "array",
+              "default": [],
+              "description": "Custom field catches. Each entry binds fields to an import path of a callable; one-parameter callables run per field (OR), two-parameter callables run on the strict combination (AND). When a catch returns True, the data is dumped and a RuntimeError is raised.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["fields", "catch"],
+                "properties": {
+                  "fields": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Field names to check."
+                  },
+                  "catch": {
+                    "type": "string",
+                    "description": "Import path of the catch callable, e.g. my_module.bad_value."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

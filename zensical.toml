@@ -51,6 +51,7 @@ nav = [
       { "backend" = "docstrings/top/backend.md" },
       { "boilerplate" = "docstrings/top/boilerplate.md" },
       { "buffer" = "docstrings/top/buffer.md" },
+      { "config" = "docstrings/top/config.md" },
       { "constants" = "docstrings/top/constants.md" },
       { "io" = "docstrings/top/io.md" },
       { "logging" = "docstrings/top/logging.md" },
@@ -159,8 +160,15 @@ nav = [
       { "grid_sizer" = "docstrings/initialization/grid_sizer.md" },
       { "subtile_grid_sizer" = "docstrings/initialization/subtile_grid_sizer.md" }
     ] },
+    { "internal" = [
+      { "config_helpers" = "docstrings/internal/config_helpers.md" },
+      { "deferred_type" = "docstrings/internal/deferred_type.md" },
+      { "hmm" = "docstrings/internal/hmm.md" },
+      { "python_extensions" = "docstrings/internal/python_extensions.md" }
+    ] },
     { "monitor" = [
       { "convert" = "docstrings/monitor/convert.md" },
+      { "diag_manager_monitor" = "docstrings/monitor/diag_manager_monitor.md" },
       { "netcdf_monitor" = "docstrings/monitor/netcdf_monitor.md" },
       { "protocol" = "docstrings/monitor/protocol.md" },
       { "zarr_monitor" = "docstrings/monitor/zarr_monitor.md" }
