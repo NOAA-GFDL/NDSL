@@ -86,6 +86,10 @@ nav = [
         { "cache_location" = "docstrings/dsl/caches/cache_location.md" },
         { "codepath" = "docstrings/dsl/caches/codepath.md" }
       ] },
+      { "constant" = [
+        "docstrings/dsl/constant/index.md",
+        { "base" = "docstrings/dsl/constant/base.md" }
+      ] },
       { "dace" = [
         { "builder" = [
           { "sdfg" = [
