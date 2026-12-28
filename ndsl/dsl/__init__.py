@@ -63,3 +63,6 @@ NDSL_COMPILER_SILENCE = os.getenv("NDSL_COMPILER_SILENCE", "False").lower() == "
 if NDSL_COMPILER_SILENCE:
     gt4py.cartesian.config.build_settings["extra_compile_args"]["cxx"].append("-w")
     gt4py.cartesian.config.build_settings["extra_compile_args"]["cuda"].append("-w")
+
+# Mixed-precision constant namespace.
+from ndsl.dsl.constant import Constant, GlobalPrecisionConstant  # noqa: E402, F401
