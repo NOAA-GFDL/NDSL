@@ -1,4 +1,3 @@
-import gc
 import numbers
 import os
 from pathlib import Path
@@ -497,9 +496,5 @@ def optimize_full_program_sdfg(
     BuildInfo.save(
         parsed_sdfg, config.layout, config.tile_resolution, report, config.get_backend()
     )
-
-    # The full process of orchestration and compile is very memory hungry, since we are about to
-    # begin runtime execution in earnest, let's give python a beat to clean up
-    gc.collect(2)
 
     return compiled_sdfg
