@@ -9,6 +9,7 @@ from .comm.partitioner import CubedSpherePartitioner, TilePartitioner
 from .backend import Backend, backend_python, backend_cpu, backend_gpu
 from .constants import ConstantVersions
 from .dsl.caches.codepath import FV3CodePath
+from .dsl.constant import Constant, GlobalPrecisionConstant
 from .quantity import Quantity
 from .dsl.optimization_config import OptimizationConfig
 from .dsl.ndsl_runtime import NDSLRuntime
@@ -51,6 +52,7 @@ __all__ = [
     "ArrayReport",
     "Backend",
     "CompilationConfig",
+    "Constant",
     "ConstantVersions",
     "CubedSphereCommunicator",
     "CubedSpherePartitioner",
@@ -64,6 +66,7 @@ __all__ = [
     "Experiment",
     "FV3CodePath",
     "FrozenStencil",
+    "GlobalPrecisionConstant",
     "GridIndexing",
     "GridSizer",
     "HaloExchangeSpec",

@@ -38,6 +38,7 @@ if NDSL_GLOBAL_PRECISION not in [32, 64]:
 Float: TypeAlias = np.float64 if NDSL_GLOBAL_PRECISION == 64 else np.float32  # type: ignore
 Float64 = np.float64
 Float32 = np.float32
+FLOAT_TYPES: dict[int, type] = {32: Float32, 64: Float64}
 FloatField = Field[gtscript.IJK, Float]
 FloatField64 = Field[gtscript.IJK, np.float64]
 FloatField32 = Field[gtscript.IJK, np.float32]
@@ -57,6 +58,7 @@ FloatFieldK32 = Field[gtscript.K, np.float32]
 Int: TypeAlias = np.int64 if NDSL_GLOBAL_PRECISION == 64 else np.int32  # type: ignore
 Int64 = np.int64
 Int32 = np.int32
+INT_TYPES: dict[int, type] = {32: Int32, 64: Int64}
 IntField = Field[gtscript.IJK, Int]
 IntField64 = Field[gtscript.IJK, np.int64]
 IntField32 = Field[gtscript.IJK, np.int32]
