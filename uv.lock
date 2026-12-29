@@ -675,14 +675,13 @@ wheels = [
 
 [[package]]
 name = "dace"
-version = "2.0.0b2"
-source = { git = "https://github.com/romanc/dace.git?rev=65615ef2ff8682b720bdc12299f6b9aef0809efc#65615ef2ff8682b720bdc12299f6b9aef0809efc" }
+version = "2.0.0b4"
+source = { git = "https://github.com/spcl/dace.git?rev=a17fb534642f5e22b529b4a6a823d4d41f62a33d#a17fb534642f5e22b529b4a6a823d4d41f62a33d" }
 dependencies = [
     { name = "astunparse" },
     { name = "click" },
     { name = "cmake" },
     { name = "dill" },
-    { name = "fparser" },
     { name = "ml-dtypes" },
     { name = "networkx" },
     { name = "ninja" },
@@ -890,15 +889,6 @@ wheels = [
 ]
 
 [[package]]
-name = "fparser"
-version = "0.2.5"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/93/9c/c401210d7545c539e7e7da1fc92069097e96b83d07ef0d56062a0fc41676/fparser-0.2.5.tar.gz", hash = "sha256:2bfdeb22a241a0455cb9a43d0eaacfae88f05bcc05ab136965c73fe1585a06b0", size = 453407, upload-time = "2026-09-01T12:12:48.28Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a6/0e/c83fdfdc62cecf2cab87c19b191b8a3f59f0ce6accf72c43434a0a8f2834/fparser-0.2.5-py3-none-any.whl", hash = "sha256:e250ffcbcd910ed6731df5eb6403076364818fcb2ea34e3b3ba286d5dd469050", size = 661183, upload-time = "2026-09-01T12:12:46.793Z" },
-]
-
-[[package]]
 name = "frozendict"
 version = "2.4.7"
 source = { registry = "https://pypi.org/simple" }
@@ -970,8 +960,8 @@ wheels = [
 
 [[package]]
 name = "gt4py"
-version = "1.2.7.post3+63658687"
-source = { git = "https://github.com/Gridtools/gt4py.git?rev=636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba#636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba" }
+version = "1.2.8.post2+1280037d"
+source = { git = "https://github.com/Gridtools/gt4py.git?rev=1280037d26a8b160046310d91aad4e2ecc77f4a0#1280037d26a8b160046310d91aad4e2ecc77f4a0" }
 dependencies = [
     { name = "array-api-compat" },
     { name = "attrs" },
@@ -1754,11 +1744,11 @@ requires-dist = [
     { name = "cftime" },
     { name = "cupy-cuda12x", marker = "extra == 'cuda12'", specifier = ">=12.0" },
     { name = "cupy-cuda13x", marker = "extra == 'cuda13'", specifier = ">=14.0" },
-    { name = "dace", git = "https://github.com/romanc/dace.git?rev=65615ef2ff8682b720bdc12299f6b9aef0809efc" },
+    { name = "dace", git = "https://github.com/spcl/dace.git?rev=a17fb534642f5e22b529b4a6a823d4d41f62a33d" },
     { name = "dacite" },
     { name = "dask" },
     { name = "f90nml", specifier = ">=1.1.0" },
-    { name = "gt4py", git = "https://github.com/Gridtools/gt4py.git?rev=636586870cf3fb54db59b3dd4a0f2c05bd7fb7ba" },
+    { name = "gt4py", git = "https://github.com/Gridtools/gt4py.git?rev=1280037d26a8b160046310d91aad4e2ecc77f4a0" },
     { name = "h5netcdf" },
     { name = "h5py" },
     { name = "ipykernel", marker = "extra == 'demos'" },
