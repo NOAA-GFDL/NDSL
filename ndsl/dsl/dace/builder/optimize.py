@@ -81,7 +81,27 @@ def _simplify(
         # calls or (complicated) field accesses.
         # We disable LiftTrivialIf because it takes long on bigger graphs and we estimate
         # the potential speed gains to be minimal anyway.
-        skip={"ScalarToSymbolPromotion", "LiftTrivialIf"},
+        # skip={"ScalarToSymbolPromotion", "LiftTrivialIf"},
+        skip={
+            # "InlineSDFGs",
+            # "InlineControlFlowRegions",
+            "ScalarToSymbolPromotion",
+            # "ControlFlowRaising",
+            # "FuseStates",
+            # "OptionalArrayInference",
+            # "SymbolPropagation",
+            # "ConstantPropagation",
+            "DeadDataflowElimination",
+            # "DeadStateElimination",
+            # "PruneEmptyConditionalBranches",
+            "LiftTrivialIf",
+            # "RemoveUnusedSymbols",
+            # "ReferenceToView",
+            # "ArrayElimination",
+            # "ConsolidateEdges",
+            # "ContinueToCondition",
+            # "EmptyLoopElimination",
+        },
     )
 
 
