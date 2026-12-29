@@ -502,12 +502,12 @@ class State:
         Format the State into a xr.DataTree.
         """
 
-        def _save_recursive(state: State) -> dict:
+        def _save_recursively_into_dataarray_dict(state: State) -> dict:
             local_data = {}
             for _field in dataclasses.fields(state):
                 if dataclasses.is_dataclass(_field.type):
-                    local_data[_field.name] = xr.Dataset(
-                        data_vars=_save_recursive(state.__getattribute__(_field.name))
+                    local_data[_field.name] = _save_recursively_into_dataarray_dict(
+                        state.__getattribute__(_field.name)
                     )
                 else:
                     if "dims" not in _field.metadata.keys():
@@ -522,19 +522,32 @@ class State:
 
             return local_data
 
-        datatree = _save_recursive(self)
+        def _dict_to_datatree(data: dict, path: str = "") -> dict:
+            """Convert a nested dict of DataArrays into a path-keyed dict
+            suitable for ``xr.DataTree.from_dict``."""
+            result = {}
+            data_vars = {}
+            children = {}
+            for key, value in data.items():
+                if isinstance(value, dict):
+                    children[key] = value
+                else:
+                    data_vars[key] = value
 
-        # Move top-level into their own dataset in the "/" prefix
-        # to match DataTree expected format
-        top_level = {}
-        for key, value in datatree.items():
-            if not isinstance(value, xr.Dataset):
-                top_level[key] = value
-        for key, _value in top_level.items():
-            datatree.pop(key)
-        datatree["/"] = xr.Dataset(data_vars=top_level)
+            current_path = path if path else "/"
+            if data_vars:
+                result[current_path] = xr.Dataset(data_vars=data_vars)
 
-        return xr.DataTree.from_dict(datatree)
+            for key, child in children.items():
+                child_path = f"{current_path}/{key}" if current_path != "/" else key
+                result.update(_dict_to_datatree(child, child_path))
+
+            return result
+
+        nested = _save_recursively_into_dataarray_dict(self)
+        datatree_dict = _dict_to_datatree(nested)
+
+        return xr.DataTree.from_dict(datatree_dict)
 
     def to_netcdf(self, directory_path: Path | None = None, postfix: str = "") -> None:
         """
