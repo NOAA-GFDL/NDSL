@@ -76,12 +76,21 @@ def _simplify(
         validate=validate,
         validate_all=validate_all,
         verbose=verbose,
-        # We disable ScalarToSymbolPromotion because it might push symbols onto edges
-        # that DaCe itself can't parse anymore later, e.g. casts,  inlined function
-        # calls or (complicated) field accesses.
-        # We disable LiftTrivialIf because it takes long on bigger graphs and we estimate
-        # the potential speed gains to be minimal anyway.
-        skip={"ScalarToSymbolPromotion", "LiftTrivialIf"},
+        skip={
+            # Disable ScalarToSymbolPromotion because it might push symbols onto edges
+            # that DaCe itself can't parse anymore later, e.g. casts,  inlined function
+            # calls or (complicated) field accesses.
+            "ScalarToSymbolPromotion",
+            # **TEMPORARY**
+            # Used in combination with Locals (transient), some fields can be misanalyzed and
+            # writes and reads can be wired to different arrays, leading to numerical errors.
+            # Dev NOTE: could this be done at the last step of the optimizer?
+            # See: https://github.com/NOAA-GFDL/NDSL/pull/626
+            "DeadDataflowElimination",
+            # Disable LiftTrivialIf because it takes long on bigger graphs and we estimate
+            # the potential speed gains to be minimal anyway.
+            "LiftTrivialIf",
+        },
     )
 
 
