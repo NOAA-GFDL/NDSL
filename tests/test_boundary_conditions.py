@@ -17,6 +17,7 @@ from ndsl.constants import I_INTERFACE_DIM, J_INTERFACE_DIM, K_DIM
 
 pytestmark = [pytest.mark.parallel, pytest.mark.nproc16]
 
+
 def test_boundary_condition():
 
     backend = Backend.python()
