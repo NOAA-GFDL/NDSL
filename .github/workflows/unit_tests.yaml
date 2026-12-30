@@ -75,6 +75,15 @@ jobs:
           coverage run --rcfile=pyproject.toml -m mpi4py -m pytest
           -m "(${{ matrix.marker-parallel }}) and nproc8" -x -ra tests
 
+      - name: Run boundary condition I/O (16 ranks)
+        if: ${{ !contains(matrix.extra, 'pyfms') }}
+        timeout-minutes: 5
+        run: >-
+          uv run --group=test --extra=${{ matrix.extra }}
+          mpiexec -np 16 --oversubscribe
+          coverage run --rcfile=pyproject.toml -m mpi4py -m pytest
+          -m "(${{ matrix.marker-parallel }}) and nproc16" -x -ra tests
+
       - name: Output code coverage
         run: |
           uv run --group=test --extra=${{ matrix.extra }} coverage combine

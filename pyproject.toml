@@ -164,6 +164,7 @@ markers = [
   "parallel: tests relying on at least two MPI processes",
   "nproc6: MPI tests requiring exactly six processes",
   "nproc8: MPI tests requiring exactly eight processes",
+  "nproc16: MPI tests requiring exactly sixteen processes",
   "zarr: tests relying on the optional zarr dependency"
 ]
 

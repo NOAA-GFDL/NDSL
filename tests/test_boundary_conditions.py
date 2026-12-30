@@ -15,8 +15,8 @@ from ndsl.boundary_condition import BoundaryCondition
 from ndsl.comm.mpi import MPIComm
 from ndsl.constants import I_INTERFACE_DIM, J_INTERFACE_DIM, K_DIM
 
+pytestmark = [pytest.mark.parallel, pytest.mark.nproc16]
 
-@pytest.mark.boundary_condition
 def test_boundary_condition():
 
     backend = Backend.python()
