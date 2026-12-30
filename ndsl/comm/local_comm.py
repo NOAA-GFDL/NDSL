@@ -210,3 +210,18 @@ class LocalComm(Comm[T]):
             "Allreduce_inplace fundamentally cannot be written for LocalComm, "
             "as it requires synchronicity"
         )
+
+    def Scatterv(self, sendbuf, recvbuf, root=0, **kwargs: dict):  # type: ignore[no-untyped-def]
+        pass
+
+    def Gatherv(self, sendbuf, recvbuf, root=0, **kwargs: dict):  # type: ignore[no-untyped-def]
+        pass
+
+    def gather(self, sendobj, root=0, **kwargs):  # type: ignore[no-untyped-def]
+        pass
+
+    def Create_group(self, group):  # type: ignore[no-untyped-def]
+        pass
+
+    def Get_group(self):  # type: ignore[no-untyped-def]
+        pass

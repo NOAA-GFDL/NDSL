@@ -25,7 +25,7 @@ jobs:
       matrix:
         python-version: ['3.12', '3.13', '3.14']
         extra: ['openmpi,zarr']
-        marker-serial: ['not parallel and not gpu and not pyfms']
+        marker-serial: ['not parallel and not gpu and not pyfms and not boundary_condition']
         marker-parallel: ['parallel and not gpu and not pyfms']
         include:
           # add pyfms tests for 3.12
@@ -74,6 +74,15 @@ jobs:
           mpiexec -np 8 --oversubscribe
           coverage run --rcfile=pyproject.toml -m mpi4py -m pytest
           -m "(${{ matrix.marker-parallel }}) and nproc8" -x -ra tests
+
+      - name: Run boundary condition I/O (16 ranks)
+        if: ${{ !contains(matrix.extra, 'pyfms') }}
+        timeout-minutes: 5
+        run: >-
+          uv run --group=test --extra=${{ matrix.extra }}
+          mpiexec -np 16 --oversubscribe
+          coverage run --rcfile=pyproject.toml -m mpi4py -m pytest
+          -m "(${{ matrix.marker-parallel }}) and nproc16" -x -ra tests
 
       - name: Output code coverage
         run: |
