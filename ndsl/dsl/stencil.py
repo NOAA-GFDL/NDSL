@@ -10,19 +10,13 @@ from typing import Any, cast
 
 import numpy as np
 from dace.config import Config as DaceConfig
-from gt4py.cartesian import config as gt_config
-from gt4py.cartesian import definitions as gt_definitions
-from gt4py.cartesian import gtscript
-from gt4py.cartesian.definitions import FieldInfo
-from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline, OirPipeline
-from gt4py.cartesian.stencil_object import StencilObject
 
 from ndsl import ndsl_log
+from ndsl.backend import Backend, BackendFramework
 from ndsl.comm.comm_abc import Comm
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.decomposition import block_waiting_for_compilation, unblock_waiting_tiles
 from ndsl.comm.mpi import MPI
-from ndsl.config.backend import Backend, BackendFramework
 from ndsl.constants import (
     I_DIM,
     I_DIMS,
@@ -54,6 +48,13 @@ from ndsl.initialization import GridSizer
 from ndsl.internal.deferred_type import resolve_deferred_types
 from ndsl.quantity import Quantity
 from ndsl.testing.comparison import LegacyMetric
+
+from gt4py.cartesian import config as gt_config
+from gt4py.cartesian import definitions as gt_definitions
+from gt4py.cartesian import gtscript
+from gt4py.cartesian.definitions import FieldInfo
+from gt4py.cartesian.gtc.passes.oir_pipeline import DefaultPipeline, OirPipeline
+from gt4py.cartesian.stencil_object import StencilObject
 
 
 def report_difference(args, kwargs, args_copy, kwargs_copy, function_name, gt_id):  # type: ignore[no-untyped-def]
@@ -451,6 +452,10 @@ class FrozenStencil(SDFGConvertible):
         ):
             self._validate_quantity_sizes(*args, **kwargs)
 
+        # Original arguments (quantities et. al.) kept in there original
+        # format before they converted to storage. No copy.
+        original_args_as_kwargs = dict(zip(self._argument_names, args)) | kwargs
+
         # Marshal arguments
         args_list = list(args)
         _convert_quantities_to_storage(args_list, kwargs)
@@ -502,6 +507,7 @@ class FrozenStencil(SDFGConvertible):
         if debugger:
             all_args = args_as_kwargs | kwargs
             debugger.save_as_dataset(all_args, self._func_qualname, is_in=False)
+            debugger.run_catch(original_args_as_kwargs, self._func_qualname)
 
         # Ranks comparison tool
         if self.comm is not None:

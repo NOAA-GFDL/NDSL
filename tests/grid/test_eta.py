@@ -10,7 +10,7 @@ from ndsl import (
     SubtileGridSizer,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.grid import MetricTerms
 
 """

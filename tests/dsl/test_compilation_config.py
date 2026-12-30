@@ -11,7 +11,7 @@ from ndsl import (
     RunMode,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 
 
 @pytest.mark.parametrize("backend", (Backend.python(), Backend("st:gt:cpu:KJI")))

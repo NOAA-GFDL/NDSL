@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from ndsl import Quantity
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import I_DIM, J_DIM
 
 

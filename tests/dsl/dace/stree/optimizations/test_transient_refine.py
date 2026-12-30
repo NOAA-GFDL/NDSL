@@ -8,8 +8,8 @@ from ndsl import (
     StencilFactory,
     orchestrate,
 )
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile_orchestrated
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, J_INTERFACE_DIM, K_DIM
 from ndsl.dsl.gt4py import IJK, PARALLEL, Field, J, K, computation, interval
 from ndsl.dsl.optimization_config import OptimizationOption

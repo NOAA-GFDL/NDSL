@@ -8,9 +8,9 @@ from ndsl import (
     Quantity,
     TilePartitioner,
 )
+from ndsl.backend import Backend
 from ndsl.comm._boundary_utils import get_boundary_slice
 from ndsl.comm.mpi import MPI, MPIComm
-from ndsl.config import Backend
 from ndsl.constants import (
     BOUNDARY_TYPES,
     EDGE_BOUNDARY_TYPES,

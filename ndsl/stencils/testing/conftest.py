@@ -8,6 +8,7 @@ import yaml
 from f90nml import Namelist
 
 from ndsl import CompilationConfig, StencilConfig, StencilFactory
+from ndsl.backend import Backend
 from ndsl.comm import Comm
 from ndsl.comm.communicator import (
     Communicator,
@@ -16,7 +17,6 @@ from ndsl.comm.communicator import (
 )
 from ndsl.comm.mpi import MPI, MPIComm
 from ndsl.comm.partitioner import CubedSpherePartitioner, TilePartitioner
-from ndsl.config import Backend
 from ndsl.dsl.dace.dace_config import DaceConfig
 from ndsl.stencils.testing.grid import Grid
 from ndsl.stencils.testing.parallel_translate import ParallelTranslate

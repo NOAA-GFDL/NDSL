@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from ndsl import Quantity
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.quantity.bounds import _shift_slice
 
 

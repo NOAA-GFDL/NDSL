@@ -2,12 +2,12 @@ import numpy as np
 import pytest
 
 from ndsl import CubedSpherePartitioner, Quantity, TilePartitioner
+from ndsl.backend import Backend
 from ndsl.comm.partitioner import (
     _subtile_extents_from_tile_metadata,
     get_tile_index,
     tile_extent_from_rank_metadata,
 )
-from ndsl.config import Backend
 from ndsl.constants import (
     I_DIM,
     I_INTERFACE_DIM,

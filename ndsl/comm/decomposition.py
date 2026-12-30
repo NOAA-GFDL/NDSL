@@ -3,8 +3,9 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from gt4py.cartesian import config as gt_config
 from mpi4py import MPI
+
+from gt4py.cartesian import config as gt_config
 
 if TYPE_CHECKING:
     from ndsl.dsl.stencil_config import CompilationConfig

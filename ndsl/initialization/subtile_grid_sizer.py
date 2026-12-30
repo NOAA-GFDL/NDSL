@@ -3,8 +3,8 @@ from collections.abc import Iterable
 from typing import Self
 
 import ndsl.constants as constants
+from ndsl.backend import Backend
 from ndsl.comm.partitioner import TilePartitioner
-from ndsl.config import Backend
 from ndsl.constants import N_HALO_DEFAULT
 from ndsl.initialization.grid_sizer import DataDimensions, GridSizer
 

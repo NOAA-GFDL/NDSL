@@ -4,7 +4,7 @@ from typing import Any
 import dace
 import numpy as np
 
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.optional_imports import cupy
 from ndsl.quantity import Quantity
 

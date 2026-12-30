@@ -1,4 +1,4 @@
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.dace.builder.stree.common import AxisIterator
 from ndsl.dsl.dace.builder.stree.common.memlet import (
     HORIZONTAL_AXIS_SYMBOLS,

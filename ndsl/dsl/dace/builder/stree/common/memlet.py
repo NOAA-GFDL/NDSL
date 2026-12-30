@@ -5,7 +5,7 @@ from dace import data
 from dace.memlet import Memlet
 from dace.sdfg.analysis.schedule_tree import treenodes as tn
 
-from ndsl.config.backend import Backend, BackendLoopOrder
+from ndsl.backend import Backend, BackendLoopOrder
 
 
 class AxisIterator(Enum):

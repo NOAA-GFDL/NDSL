@@ -12,7 +12,7 @@ from ndsl import (
     Quantity,
     StencilConfig,
 )
-from ndsl.config.backend import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
 from ndsl.dsl.gt4py_utils import make_storage_from_shape
 from ndsl.dsl.stencil import _convert_quantities_to_storage
@@ -29,9 +29,8 @@ from ndsl.dsl.typing import (
     IntFieldIJ64,
 )
 
-# GT4Py direct import need to be down after any `ndsl`
-import gt4py.cartesian.gtscript  # isort: skip
-from gt4py.cartesian import definitions  # isort: skip
+import gt4py.cartesian.gtscript
+from gt4py.cartesian import definitions
 
 
 def get_stencil_config(

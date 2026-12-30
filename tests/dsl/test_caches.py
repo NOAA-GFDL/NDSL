@@ -4,8 +4,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from gt4py.cartesian import config as gt_config
-from gt4py.storage import empty, ones
 
 from ndsl import (
     CompilationConfig,
@@ -15,12 +13,15 @@ from ndsl import (
     StencilConfig,
     StencilFactory,
 )
+from ndsl.backend import Backend
 from ndsl.comm.mpi import MPI
-from ndsl.config import Backend
 from ndsl.dsl.dace.orchestration import orchestrate
 from ndsl.dsl.gt4py import PARALLEL, Field, computation, interval
 from ndsl.dsl.stencil import CompareToNumpyStencil, FrozenStencil
 from tests.dsl import utils
+
+from gt4py.cartesian import config as gt_config
+from gt4py.storage import empty, ones
 
 
 def _stencil(inp: Field[float], out: Field[float]):

@@ -1,6 +1,6 @@
 import click
 
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.dsl.dace.utils import (
     kernel_theoretical_timing_from_path,
     memory_static_analysis_from_path,

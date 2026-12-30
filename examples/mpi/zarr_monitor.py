@@ -12,7 +12,7 @@ from ndsl import (
     SubtileGridSizer,
     TilePartitioner,
 )
-from ndsl.config import backend_python
+from ndsl.backend import backend_python
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.monitor import ZarrMonitor
 

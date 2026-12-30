@@ -2,7 +2,6 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
-from gt4py.storage import empty, ones
 
 from ndsl import (
     CompilationConfig,
@@ -12,8 +11,8 @@ from ndsl import (
     StencilConfig,
     StencilFactory,
 )
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import Backend
 from ndsl.constants import (
     I_DIM,
     I_INTERFACE_DIM,
@@ -42,6 +41,8 @@ from ndsl.dsl.typing import (
 )
 from ndsl.quantity import Quantity
 from tests.dsl import utils
+
+from gt4py.storage import empty, ones
 
 
 def test_timing_collector() -> None:

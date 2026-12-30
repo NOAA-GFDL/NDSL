@@ -1,6 +1,6 @@
 from ndsl import CubedSpherePartitioner, DaceConfig, DaCeOrchestration, TilePartitioner
+from ndsl.backend import Backend
 from ndsl.comm.partitioner import Partitioner
-from ndsl.config import Backend
 from ndsl.dsl.dace.dace_config import _determine_compiling_ranks
 from ndsl.dsl.dace.dace_executable import DACE_EXECUTABLE_CACHE
 from ndsl.dsl.dace.orchestration import orchestrate, orchestrate_function

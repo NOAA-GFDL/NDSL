@@ -7,7 +7,7 @@ from ndsl import (
     Quantity,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.constants import (
     I_DIM,
     I_INTERFACE_DIM,

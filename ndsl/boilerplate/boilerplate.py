@@ -15,7 +15,7 @@ from ndsl import (
     TileCommunicator,
     TilePartitioner,
 )
-from ndsl.config.backend import backend_cpu, backend_python
+from ndsl.backend import backend_cpu, backend_python
 
 
 def _get_factories(

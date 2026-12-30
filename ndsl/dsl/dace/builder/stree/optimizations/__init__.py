@@ -1,5 +1,6 @@
 from .axis_merge import CartesianAxisMerge
 from .cartesian_merge import CartesianMergePipeline
+from .catch_nan import CatchNaN, add_nan_catch
 from .clean_tree import CleanUpScheduleTree
 from .kernelize_maps import KernelizeMaps
 from .local_optimizations import LocalOptimizations
@@ -18,6 +19,8 @@ __all__ = [
     "CleanUpScheduleTree",
     "KernelizeMaps",
     "LocalOptimizations",
+    "CatchNaN",
+    "add_nan_catch",
     "ExtractOffGridConditionals",
     "InlineOffGridConditionals",
     "MergeConditionals",

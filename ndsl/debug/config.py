@@ -1,30 +1,41 @@
 """
-This module provides configuration for the global debugger via `get_debugger`
+This module provides configuration for the global debugger via `get_debugger`.
 
 When loading, the configuration will be searched in the global environment variable
-`NDSL_DEBUG_CONFIG`
+`NDSL_DEBUG_CONFIG`. Configuration is a yaml file of the shape
 
-Configuration is a yaml file of the shape
 ```yaml
-stencils_or_class:
-    - stencil_name
-    - ClassName.orchestrated_method
-    - ClassName.__call__
-track_parameter_by_name:
-    - name_of_variable
-timestep_name: TopClassName
-save_from_timestep: 3
-save_all: False
-dir_name: ./my/local/path
-save_compute_domain_only: False
+control:
+    compute_domain_only: False
+    execute_only_on_rank: -1
+    save_from: {ndslruntime_name: StencilA, start_from_call: 2}
+save:
+    dir_name: ./my/local/path
+    stencils_or_class:
+        - stencil_name
+        - ClassName.orchestrated_method
+        - ClassName.__call__
+    track_parameter_by_name:
+        - name_of_variable
+    save_all: False
+catch:
+    nan: False
+    inf: True
+    custom:
+        # One-argument catch: catch bad values in `delp`
+        - fields: [delp]
+          catch: my_module.bad_value
+        # One-argument catch: catch bad values in `delp`, then catch bad values in `u`
+        - fields: [delp, u]
+          catch: my_module.bad_value
+        # Two-argument catch: catch bad values in the strict combination of `delp` and `u`
+        - fields: [delp, u]
+          catch: my_module.catch_bad_delp_and_u_combination
 ```
-
-Functions:
-    get_debugger: Retrieve the global debugger throughout the middleware, default to `None`
-        if there is no configuration. Parameter "force_reload" will reload the configuration.
 """
 
 import os
+import warnings
 
 import yaml
 
@@ -37,13 +48,16 @@ def _set_debugger_from_config() -> Debugger | None:
     config = os.getenv("NDSL_DEBUG_CONFIG", "")
     if not os.path.exists(config):
         if config != "":
-            ndsl_log.warning(
-                f"NDSL_DEBUG_CONFIG set but path {config} does not exists."
+            warnings.warn(
+                f"NDSL_DEBUG_CONFIG set but path {config} does not exists",
+                RuntimeWarning,
+                stacklevel=2,
             )
-        else:
-            return None
+        return None
+
     with open(config) as file:
         config_dict = yaml.load(file.read(), Loader=yaml.SafeLoader)
+
     debugger = Debugger(rank=MPIComm().Get_rank(), **config_dict)
     ndsl_log.info("[NDSL Debugger] On")
     ndsl_log.info(f"[NDSL Debugger] Config:\n{config_dict}")
@@ -55,6 +69,14 @@ _ndsl_debugger = _set_debugger_from_config()
 
 
 def get_debugger(*, force_reload: bool = False) -> Debugger | None:
+    """
+    Retrieve the global debugger throughout the middleware.
+
+    Configured via `NDSL_DEBUG_CONFIG` and defaults to `None` if there is no configuration.
+
+    Args:
+        force_reload: Force reload the debugger from the current configuration.
+    """
     if force_reload:
         global _ndsl_debugger
         _ndsl_debugger = _set_debugger_from_config()

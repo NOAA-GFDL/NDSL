@@ -92,6 +92,7 @@ class ParallelTranslate:
                     origin=self.grid.sizer.get_origin(dims),
                     extent=self.grid.sizer.get_extent(dims),
                     backend=backend,
+                    allow_mismatch_float_precision=True,
                 )
             else:
                 state[properties["name"]] = input_data

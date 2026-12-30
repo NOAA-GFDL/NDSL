@@ -1,7 +1,9 @@
-from .metadata import QuantityHaloSpec, QuantityMetadata  # isort: skip
-from .quantity import Quantity  # isort: skip
-from .local import Local  # isort: skip
-from .state import State, LocalState  # isort: skip
+# isort:skip_file
+
+from .metadata import QuantityHaloSpec, QuantityMetadata
+from .quantity import Quantity
+from .local import Local
+from .state import State, LocalState
 
 __all__ = [
     "Local",

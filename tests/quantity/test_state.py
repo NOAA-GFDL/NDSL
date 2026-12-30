@@ -4,8 +4,8 @@ from pathlib import Path
 import numpy as np
 
 from ndsl import Quantity, State
+from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile
-from ndsl.config import Backend
 from ndsl.constants import I_DIM, J_DIM, K_DIM, K_INTERFACE_DIM, Float
 
 

@@ -7,19 +7,12 @@ from pathlib import Path
 from typing import Any, Self
 
 import dace.config
-from gt4py.cartesian import config as gt_config
-from gt4py.cartesian.config import GT4PY_COMPILE_OPT_LEVEL
-from gt4py.cartesian.utils.compiler import (
-    CxxCompilerName,
-    cxx_compiler_defaults,
-    gpu_configuration,
-)
 
 from ndsl import LocalComm, ndsl_log
+from ndsl.backend import Backend
 from ndsl.comm import Comm
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.partitioner import Partitioner
-from ndsl.config import Backend
 from ndsl.dsl import NDSL_COMPILER_SILENCE, NDSL_GLOBAL_PRECISION
 from ndsl.dsl.caches import (
     FV3CodePath,
@@ -33,6 +26,14 @@ from ndsl.performance.collector import (
     AbstractPerformanceCollector,
     NullPerformanceCollector,
     PerformanceCollector,
+)
+
+from gt4py.cartesian import config as gt_config
+from gt4py.cartesian.config import GT4PY_COMPILE_OPT_LEVEL
+from gt4py.cartesian.utils.compiler import (
+    CxxCompilerName,
+    cxx_compiler_defaults,
+    gpu_configuration,
 )
 
 # This can be turned on to revert compilation for orchestration

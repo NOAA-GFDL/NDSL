@@ -19,7 +19,7 @@ from ndsl import (
     QuantityFactory,
     TilePartitioner,
 )
-from ndsl.config import Backend
+from ndsl.backend import Backend
 from ndsl.initialization import SubtileGridSizer
 from ndsl.optional_imports import pyfms
 
