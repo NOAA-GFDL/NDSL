@@ -106,7 +106,7 @@ class MPIComm(Comm):
     def gather(self, sendobj, root=0, **kwargs):  # type: ignore[no-untyped-def]
         return self._comm.gather(sendobj, root, **kwargs)
 
-    def Get_group(self) -> MPI.Group:  # type: ignore[no-untyped-def]
+    def Get_group(self) -> MPI.Group:
         return self._comm.Get_group()
 
     def Create_group(self, group) -> Comm:  # type: ignore[no-untyped-def]

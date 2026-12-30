@@ -13,8 +13,7 @@ from ndsl import (
 )
 from ndsl.boundary_condition import BoundaryCondition
 from ndsl.comm.mpi import MPIComm
-from ndsl.constants import I_DIM, J_DIM, K_DIM
-from ndsl.grid import MetricTerms
+from ndsl.constants import I_INTERFACE_DIM, J_INTERFACE_DIM, K_DIM
 
 
 @pytest.mark.boundary_condition
@@ -51,13 +50,11 @@ def test_boundary_condition():
 
     quantity_factory = QuantityFactory(sizer=sizer, backend=backend)
 
-    metric_terms = MetricTerms(
-        quantity_factory=quantity_factory, communicator=communicator
+    var2D = quantity_factory.zeros(
+        dims=(I_INTERFACE_DIM, J_INTERFACE_DIM), units="m/s", dtype="float"
     )
-
-    var2D = quantity_factory.zeros(dims=(I_DIM, J_DIM), units="m/s", dtype="float")
     var3D = quantity_factory.zeros(
-        dims=(I_DIM, J_DIM, K_DIM), units="m/s", dtype="float"
+        dims=(I_INTERFACE_DIM, J_INTERFACE_DIM, K_DIM), units="m/s", dtype="float"
     )
 
     var2D[:-1, :-1] = 200 + pe
@@ -77,11 +74,14 @@ def test_boundary_condition():
     reg_bc = BoundaryCondition(comm=communicator, layout=layout)
     reg_bc.write_out_bcs(state=tester_instance, bc_file_name="test_bc.nc")
 
+    mpi_comm.barrier()
+
     var2D[:-1, :-1] = 0
     var2D[3:-4, 3:-4] = pe
 
     reg_bc2 = BoundaryCondition(comm=communicator, layout=layout, file="test_bc.nc")
     reg_bc2.scatter_bcs(state=tester_instance, timestep=0)
+
     top_list = []
     bottom_list = []
     right_list = []

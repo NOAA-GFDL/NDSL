@@ -175,6 +175,12 @@ class CachingCommReader(Comm[T]):
     def gather(self, sendobj, root=0, **kwargs):  # type: ignore[no-untyped-def]
         pass
 
+    def Create_group(self, group):  # type: ignore[no-untyped-def]
+        pass
+
+    def Get_group(self):  # type: ignore[no-untyped-def]
+        pass
+
 
 class CachingCommWriter(Comm[T]):
     """
@@ -269,4 +275,10 @@ class CachingCommWriter(Comm[T]):
         pass
 
     def gather(self, sendobj, root=0, **kwargs):  # type: ignore[no-untyped-def]
+        pass
+
+    def Create_group(self, group):  # type: ignore[no-untyped-def]
+        pass
+
+    def Get_group(self):  # type: ignore[no-untyped-def]
         pass

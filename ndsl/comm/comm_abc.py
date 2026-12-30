@@ -95,7 +95,7 @@ class Comm(abc.ABC, Generic[T]):
     def gather(self, sendobj, root: int = 0, **kwargs: dict): ...  # type: ignore[no-untyped-def]
 
     @abc.abstractmethod
-    def Get_group(self) -> T: ...  # type: ignore[no-untyped-def]
+    def Get_group(self) -> T: ...
 
     @abc.abstractmethod
-    def Create_group(self, group) -> Comm: ...  # type: ignore[no-untyped-def]
+    def Create_group(self, group) -> T: ...  # type: ignore[no-untyped-def]
