@@ -1,12 +1,10 @@
 import enum
 import os
-import pathlib
 from dataclasses import MISSING, dataclass, field, fields, is_dataclass
 from typing import Any
 
-import yaml
-
-from ndsl import Backend
+from ndsl import Backend, ndsl_log
+from ndsl.config import NDSL_CONFIG
 
 
 class OptimizationHint(enum.Enum):
@@ -82,7 +80,7 @@ class OptimizationConfig:
             The default follows loop order of the backend given to `CartesianMerge`.
             """
 
-        enabled: bool = os.getenv("NDSL_STREE_OPT", "False").lower() == "true"
+        enabled: bool = NDSL_CONFIG.build.stree_opt
         """Enable Schedule Tree transformations."""
 
         # TODO: Is it safe? Deactivate by default for now
@@ -132,20 +130,24 @@ class OptimizationConfig:
 
     @classmethod
     def get_default(cls) -> "OptimizationConfig":
-        config_filename = pathlib.Path(os.getenv("NDSL_OPTIMIZATION_CONFIG", "None"))
-        if not config_filename.exists():
-            return OptimizationConfig()
-
-        with config_filename.open("r") as f:
-            config = yaml.safe_load(f)
-
-        return cls._from_dict(cls, config)
+        """Build the configuration from the `optimization` section of the central
+        config (`NDSL_CONFIG.optimization`), resolved at load time from the yaml file.
+        """
+        return cls._from_dict(cls, NDSL_CONFIG.optimization or {})
 
     @classmethod
     def _from_dict(cls, target_cls: Any, data: dict[str, Any]) -> "OptimizationConfig":
         kwargs: dict[str, Any] = {}
+        target_fields = fields(target_cls)
+        unknown = sorted(set(data) - {f.name for f in target_fields})
+        if unknown:
+            ndsl_log.warning(
+                f"Unknown option(s) {unknown} in the optimization config, valid "
+                f"options for {target_cls.__name__} are: "
+                f"{sorted(f.name for f in target_fields)}."
+            )
 
-        for f in fields(target_cls):
+        for f in target_fields:
             # 1. Check directly if the key exists in the input data
             if f.name in data:
                 val: Any = data[f.name]
@@ -158,6 +160,20 @@ class OptimizationConfig:
                         if val
                         else OptimizationOption.DO_NOT_APPLY
                     )
+                elif (
+                    isinstance(f.type, type)
+                    and issubclass(f.type, enum.Enum)
+                    and isinstance(val, str)
+                ):
+                    # enum given by name, e.g. `kernelize: AUTO`
+                    try:
+                        kwargs[f.name] = f.type[val]
+                    except KeyError:
+                        raise ValueError(
+                            f"Invalid value {val!r} for '{f.name}' in the "
+                            f"optimization config, expected one of "
+                            f"{[e.name for e in f.type]}."
+                        ) from None
                 else:
                     kwargs[f.name] = val
 

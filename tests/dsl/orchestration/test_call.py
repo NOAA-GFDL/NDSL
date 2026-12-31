@@ -6,6 +6,7 @@ import pytest
 from ndsl import DaCeOrchestration, NDSLRuntime, Quantity, State, StencilFactory
 from ndsl.backend import Backend
 from ndsl.boilerplate import get_factories_single_tile_orchestrated
+from ndsl.config import NDSL_CONFIG
 from ndsl.constants import I_DIM, J_DIM, K_DIM, Float
 from ndsl.dsl.dace.dace_executable import DACE_EXECUTABLE_CACHE
 from ndsl.dsl.dace.orchestration import orchestrate
@@ -252,6 +253,7 @@ def test_unsafe_mode_argument_are_cached():
 
     previous_unsafe = os.getenv("NDSL_UNSAFE_MODE", "False")
     os.environ["NDSL_UNSAFE_MODE"] = "True"
+    NDSL_CONFIG.reload()
 
     quantity_A = quantity_factory.ones([I_DIM, J_DIM, K_DIM], "A")
     state_A = AState.ones(quantity_factory)
@@ -269,3 +271,4 @@ def test_unsafe_mode_argument_are_cached():
     assert (quantity_B.field[:] == 1).all()
 
     os.environ["NDSL_UNSAFE_MODE"] = previous_unsafe
+    NDSL_CONFIG.reload()

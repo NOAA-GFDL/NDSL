@@ -2,6 +2,7 @@ import os
 
 from ndsl import Backend, NDSLRuntime, StencilFactory
 from ndsl.boilerplate import get_factories_single_tile_orchestrated
+from ndsl.config import NDSL_CONFIG
 from ndsl.constants import I_DIM, J_DIM, K_DIM
 from ndsl.dsl.dace.dace_executable import DACE_EXECUTABLE_CACHE, DaceExecutable
 from ndsl.dsl.gt4py import PARALLEL, computation, interval
@@ -32,6 +33,7 @@ def test_record_and_replay():
 
     record_original_value = os.getenv("NDSL_RECORD_ORCHESTRATION", "False")
     os.environ["NDSL_RECORD_ORCHESTRATION"] = "True"
+    NDSL_CONFIG.reload()
 
     code(qty)
 
@@ -45,3 +47,4 @@ def test_record_and_replay():
     loaded_exe.replay()
 
     os.environ["NDSL_RECORD_ORCHESTRATION"] = record_original_value
+    NDSL_CONFIG.reload()

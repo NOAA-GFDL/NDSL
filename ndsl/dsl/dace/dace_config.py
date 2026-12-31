@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import enum
-import os
 import platform
 from pathlib import Path
 from typing import Any, Self
@@ -13,6 +12,7 @@ from ndsl.backend import Backend
 from ndsl.comm import Comm
 from ndsl.comm.communicator import Communicator
 from ndsl.comm.partitioner import Partitioner
+from ndsl.config import NDSL_CONFIG
 from ndsl.dsl import NDSL_COMPILER_SILENCE, NDSL_GLOBAL_PRECISION
 from ndsl.dsl.caches import (
     FV3CodePath,
@@ -49,7 +49,7 @@ def _sync_gpu_option() -> bool:
     Debugging Dace orchestration deeper can be done by turning on `syncdebug`.
     We control this Dace configuration below with our own override.
     """
-    return os.getenv("NDSL_DACE_FORCE_SYNC_GPU", "False").lower() == "true"
+    return NDSL_CONFIG.build.dace_force_sync_gpu
 
 
 def _is_corner(rank: int, partitioner: Partitioner) -> bool:
@@ -204,22 +204,18 @@ class DaceConfig:
         # We should refactor the architecture to allow for a `gtc:orchestrated:dace:X`
         # backend that would signify both the `CPU|GPU` split and the orchestration mode
         if orchestration is None:
-            fv3_dacemode_env_var = os.getenv("FV3_DACEMODE", "BuildAndRun")
-            # The below condition guards against defining empty FV3_DACEMODE and
-            # awkward behavior of os.getenv returning "" even when not defined
-            if fv3_dacemode_env_var is None or fv3_dacemode_env_var == "":
-                fv3_dacemode_env_var = "BuildAndRun"
-            self._orchestrate = DaCeOrchestration[fv3_dacemode_env_var]
+            build_mode = NDSL_CONFIG.build.orchestration_build_mode
+            # The below condition guards against defining an empty FV3_DACEMODE
+            if build_mode == "":
+                build_mode = "BuildAndRun"
+            self._orchestrate = DaCeOrchestration[build_mode]
         else:
             self._orchestrate = orchestration
 
         # Verbose optimizations
-        self.verbose_orchestration = (
-            os.getenv("NDSL_VERBOSE_ORCHESTRATION", "False").lower() == "true"
-        )
+        self.verbose_orchestration = NDSL_CONFIG.build.verbose_orchestration
         self.verbose_schedule_tree_optimizations = (
-            os.getenv("NDSL_VERBOSE_SCHEDULE_TREE_OPTIMIZATIONS", "False").lower()
-            == "true"
+            NDSL_CONFIG.build.verbose_schedule_tree_optimizations
         )
 
         # We hijack the optimization level of GT4Py because we don't

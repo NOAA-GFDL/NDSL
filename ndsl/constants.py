@@ -1,4 +1,3 @@
-import os
 import sys
 from enum import Enum
 from typing import Literal
@@ -6,6 +5,7 @@ from typing import Literal
 import numpy as np
 
 from ndsl import ndsl_log
+from ndsl.config import NDSL_CONFIG
 from ndsl.dsl.typing import Float
 
 
@@ -18,10 +18,8 @@ class ConstantVersions(Enum):
     GEOS = "GEOS"  # Constant as defined in GEOS v11.4.2
 
 
-def _get_constant_version(
-    default: Literal["GFDL", "UFS", "GEOS"] = "UFS",
-) -> Literal["GFDL", "UFS", "GEOS"]:
-    constants_as_str = os.getenv("NDSL_CONSTANTS", default)
+def _get_constant_version() -> Literal["GFDL", "UFS", "GEOS"]:
+    constants_as_str = NDSL_CONFIG.build.constants
     expected: list[Literal["GFDL", "UFS", "GEOS"]] = ["GFDL", "UFS", "GEOS"]
 
     if constants_as_str not in expected:
