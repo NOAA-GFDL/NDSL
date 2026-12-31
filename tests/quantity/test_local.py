@@ -32,6 +32,55 @@ def test_dace_data_descriptor_is_transient() -> None:
     assert array.transient
 
 
+@pytest.mark.parametrize(
+    "env_value, expected_transient",
+    [
+        (None, True),
+        ("false", True),
+        ("0", True),
+        ("true", False),
+        ("TRUE", False),
+        ("True", False),
+    ],
+)
+def test_dace_data_descriptor_no_transients_env_var(
+    monkeypatch: pytest.MonkeyPatch, env_value: str | None, expected_transient: bool
+) -> None:
+    if env_value is None:
+        monkeypatch.delenv("NDSL_NO_TRANSIENTS", raising=False)
+    else:
+        monkeypatch.setenv("NDSL_NO_TRANSIENTS", env_value)
+    nx = 5
+    local = Local(
+        data=np.empty((nx,)),
+        origin=(0,),
+        extent=(nx,),
+        dims=("dim_X",),
+        units="n/a",
+        backend=Backend.python(),
+    )
+    assert local.__descriptor__().transient == expected_transient
+
+
+@pytest.mark.filterwarnings("ignore:Suboptimal data layout")
+def test_dace_data_descriptor_gpu_not_transient(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GPU stays non-transient regardless of NDSL_NO_TRANSIENTS
+    monkeypatch.setenv("NDSL_NO_TRANSIENTS", "false")
+    nx = 5
+    local = Local(
+        data=np.empty((nx,)),
+        origin=(0,),
+        extent=(nx,),
+        dims=("dim_X",),
+        units="n/a",
+        backend=Backend("st:dace:gpu:KJI"),
+    )
+    assert local._on_gpu
+    assert not local.__descriptor__().transient
+
+
 def test_string_representation() -> None:
     nx = 5
     shape = (nx,)

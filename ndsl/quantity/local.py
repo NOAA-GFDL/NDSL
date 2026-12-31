@@ -1,3 +1,4 @@
+import os
 from collections.abc import Sequence
 from typing import Any
 
@@ -45,7 +46,9 @@ class Local(Quantity):
     def __descriptor__(self) -> Any:
         """Locals uses `Quantity.__descriptor__` and flag itself as transient."""
         data = dace.data.create_datadescriptor(self._data)
-        data.transient = True if not self._on_gpu else False
+        data.transient = True
+        if self._on_gpu or os.getenv("NDSL_NO_TRANSIENTS", "false").lower() == "true":
+            data.transient = False
         return data
 
     def __repr__(self) -> str:
